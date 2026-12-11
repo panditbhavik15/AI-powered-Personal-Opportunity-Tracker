@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DbSetupBanner } from "@/components/db-setup-banner";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { db } from "@/lib/db";
 import {
@@ -16,8 +17,17 @@ import {
 export const dynamic = "force-dynamic";
 
 async function fetchDashboardData(now: Date) {
+  if (!process.env.DATABASE_URL) {
+    return {
+      isDbConfigured: false as const,
+      statusGroups: [],
+      upcomingDeadlines: [],
+      totalCount: 0,
+    };
+  }
+
   try {
-    return await Promise.all([
+    const [statusGroups, upcomingDeadlines, totalCount] = await Promise.all([
       db.opportunity.groupBy({
         by: ["status"],
         _count: { _all: true },
@@ -29,20 +39,22 @@ async function fetchDashboardData(now: Date) {
       }),
       db.opportunity.count(),
     ]);
+    return {
+      isDbConfigured: true as const,
+      statusGroups,
+      upcomingDeadlines,
+      totalCount,
+    };
   } catch (error) {
     console.error("DashboardPage database query failed:", error);
-    if (!process.env.DATABASE_URL) {
-      throw new Error(
-        "Database connection is not configured (missing DATABASE_URL in .env).",
-      );
-    }
     throw new Error("Unable to load dashboard data from the database.");
   }
 }
 
 export default async function DashboardPage() {
   const now = new Date();
-  const [statusGroups, upcomingDeadlines, totalCount] = await fetchDashboardData(now);
+  const { isDbConfigured, statusGroups, upcomingDeadlines, totalCount } =
+    await fetchDashboardData(now);
 
   const countsByStatus = new Map<OpportunityStatusValue, number>();
   for (const status of STATUS_VALUES) {
@@ -59,6 +71,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      {!isDbConfigured && <DbSetupBanner />}
       <section className="flex flex-col gap-4 rounded-xl border border-base-200 bg-white p-6 sm:flex-row sm:items-center sm:justify-between dark:border-base-800 dark:bg-base-900">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-base-900 dark:text-base-100">

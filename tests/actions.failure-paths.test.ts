@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
@@ -46,8 +46,19 @@ function makeFormData(overrides: Record<string, string> = {}): FormData {
 }
 
 describe("actions.failure-paths", () => {
+  const originalDbUrl = process.env.DATABASE_URL;
+
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+  });
+
+  afterEach(() => {
+    if (originalDbUrl === undefined) {
+      delete process.env.DATABASE_URL;
+    } else {
+      process.env.DATABASE_URL = originalDbUrl;
+    }
   });
 
   it("rejects empty ID on update, status update, and delete without hitting DB", async () => {

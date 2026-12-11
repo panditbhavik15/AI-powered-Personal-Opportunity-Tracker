@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DbSetupBanner } from "@/components/db-setup-banner";
 import {
   OpportunitiesView,
   type OpportunityListItem,
@@ -35,16 +36,19 @@ export default async function OpportunitiesPage({
     ? parsedFilters.data.status
     : undefined;
 
-  const opportunities = await db.opportunity.findMany({
-    where: {
-      ...(activeCategory ? { category: activeCategory } : {}),
-      ...(activeStatus ? { status: activeStatus } : {}),
-    },
-    orderBy: [
-      { deadline: { sort: "asc", nulls: "last" } },
-      { createdAt: "desc" },
-    ],
-  });
+  const isDbConfigured = Boolean(process.env.DATABASE_URL);
+  const opportunities = isDbConfigured
+    ? await db.opportunity.findMany({
+        where: {
+          ...(activeCategory ? { category: activeCategory } : {}),
+          ...(activeStatus ? { status: activeStatus } : {}),
+        },
+        orderBy: [
+          { deadline: { sort: "asc", nulls: "last" } },
+          { createdAt: "desc" },
+        ],
+      })
+    : [];
 
   const listItems: OpportunityListItem[] = opportunities.map((opp) => ({
     id: opp.id,
@@ -61,6 +65,7 @@ export default async function OpportunitiesPage({
 
   return (
     <div className="space-y-5">
+      {!isDbConfigured && <DbSetupBanner />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-base-900 dark:text-base-100">

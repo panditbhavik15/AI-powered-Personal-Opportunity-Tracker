@@ -40,13 +40,15 @@ describe("dashboard.error-handling", () => {
     vi.restoreAllMocks();
   });
 
-  it("throws a precise missing-DATABASE_URL message when env is unset", async () => {
+  it("renders setup banner and dashboard without calling Prisma when DATABASE_URL is unset", async () => {
     delete process.env.DATABASE_URL;
-    mockGroupBy.mockRejectedValueOnce(new Error("Environment variable not found: DATABASE_URL"));
 
-    await expect(DashboardPage()).rejects.toThrow(
-      "Database connection is not configured (missing DATABASE_URL in .env).",
-    );
+    const element = await DashboardPage();
+    const html = renderToStaticMarkup(element);
+    expect(mockGroupBy).not.toHaveBeenCalled();
+    expect(html).toContain("Database not connected yet");
+    expect(html).toContain("Dashboard");
+    expect(html).toContain("No opportunities yet");
   });
 
   it("throws a safe database failure message when DATABASE_URL is set", async () => {
@@ -59,6 +61,7 @@ describe("dashboard.error-handling", () => {
   });
 
   it("renders the empty state when the database returns 0 opportunities", async () => {
+    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
     mockGroupBy.mockResolvedValueOnce([]);
     mockFindMany.mockResolvedValueOnce([]);
     mockCount.mockResolvedValueOnce(0);
@@ -67,6 +70,7 @@ describe("dashboard.error-handling", () => {
     const html = renderToStaticMarkup(element);
     expect(html).toContain("No opportunities yet");
     expect(html).toContain("Import your first one from a link");
+    expect(html).not.toContain("Database not connected yet");
   });
 
   it("renders ErrorFallback with Try again button", () => {

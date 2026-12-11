@@ -90,6 +90,14 @@ async function saveOpportunity(
     };
   }
 
+  if (!process.env.DATABASE_URL) {
+    return {
+      error: "Database is not configured. Add DATABASE_URL to .env and run migrations.",
+      values,
+      attempt,
+    };
+  }
+
   try {
     await persist(parsed.data);
   } catch (error) {
@@ -172,9 +180,17 @@ export async function updateOpportunityStatusAction(
     return { ok: false, error: "Invalid opportunity ID." };
   }
 
+  if (!process.env.DATABASE_URL) {
+    return { ok: false, error: "Database is not configured (missing DATABASE_URL)." };
+  }
+
   const parsedStatus = opportunityStatusSchema.safeParse({ status: nextStatus });
   if (!parsedStatus.success) {
     return { ok: false, error: "Invalid status value." };
+  }
+
+  if (!process.env.DATABASE_URL) {
+    return { ok: false, error: "Database is not configured (missing DATABASE_URL)." };
   }
 
   try {
@@ -197,6 +213,10 @@ export async function deleteOpportunityAction(
   const parsedId = opportunityIdSchema.safeParse(id);
   if (!parsedId.success) {
     return { ok: false, error: "Invalid opportunity ID." };
+  }
+
+  if (!process.env.DATABASE_URL) {
+    return { ok: false, error: "Database is not configured (missing DATABASE_URL)." };
   }
 
   try {
