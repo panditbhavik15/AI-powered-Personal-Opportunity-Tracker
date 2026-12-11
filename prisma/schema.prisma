@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Category {
+  INTERNSHIP
+  JOB
+  HACKATHON
+  COMPETITION
+}
+
+enum OpportunityStatus {
+  DISCOVERED
+  SAVING
+  APPLIED
+  INTERVIEWING
+  OFFER
+  REJECTED
+  CLOSED
+}
+
+model Opportunity {
+  id                String            @id @default(cuid())
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  title             String
+  organization      String
+  category          Category
+  sourceUrl         String?           @unique
+  sourceText        String?
+  deadline          DateTime?
+  deadlineTimezone  String            @default("Asia/Kolkata")
+  location          String?
+  isRemote          Boolean           @default(false)
+  stipendOrPrize    String?
+  eligibility       String?
+  requiredDocuments String[]
+  status            OpportunityStatus @default(DISCOVERED)
+  notes             String?
+
+  @@index([deadline])
+  @@index([category, status])
+}
