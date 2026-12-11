@@ -1,5 +1,8 @@
 # OpportunityOS
 
+![TypeScript](https://github.com/panditbhavik15/AI-powered-Personal/actions/workflows/typescript.yml/badge.svg)
+![Integration](https://github.com/panditbhavik15/AI-powered-Personal/actions/workflows/cross-language.yml/badge.svg)
+
 OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma application backed by Supabase Postgres for students and fresh graduates to track internships, jobs, hackathons, and competitions.
 
 ## Current Features
@@ -62,11 +65,14 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 
 ## Project Structure
 
+- `.github/workflows/` — GitHub Actions CI (`typescript.yml`, `cross-language.yml`)
 - `app/` — Next.js App Router pages, layouts, boundaries, and `manifest.ts`
 - `components/` — Shared UI and form components
+- `docs/` — [Git Strategy & Branch Protection](docs/git-strategy.md)
 - `lib/` — Prisma singleton (`db.ts`), deadline utilities (`deadline.ts`), Zod schemas (`validators/opportunity.ts`), and Server Actions (`actions/opportunity.ts`)
 - `prisma/` — `schema.prisma`
-- `tests/` — Vitest unit tests
+- `public/icons/` — PWA 192×192 and 512×512 PNG icons
+- `tests/` — Vitest unit and regression tests
 
 ## Community & Policies
 
