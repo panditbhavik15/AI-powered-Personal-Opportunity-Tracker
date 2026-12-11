@@ -3,11 +3,13 @@
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   extractOpportunityFormInput,
   opportunitySchema,
   opportunityStatusSchema,
+  type OpportunityInput,
 } from "@/lib/validators/opportunity";
 
 export interface OpportunityFormValues {
@@ -34,19 +36,6 @@ export interface OpportunityFormState {
   attempt?: number;
 }
 
-function collectFieldErrors(
-  issues: ReadonlyArray<{ path: PropertyKey[]; message: string }>,
-): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const issue of issues) {
-    const key = issue.path[0];
-    if (typeof key === "string" && !errors[key]) {
-      errors[key] = issue.message;
-    }
-  }
-  return errors;
-}
-
 function snapshotFormValues(formData: FormData): OpportunityFormValues {
   const str = (key: string): string => {
     const value = formData.get(key);
@@ -70,16 +59,22 @@ function snapshotFormValues(formData: FormData): OpportunityFormValues {
   };
 }
 
-function isUniqueUrlConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  );
+function firstFieldErrors(error: z.ZodError<OpportunityInput>): Record<string, string> {
+  const flattened = z.flattenError(error).fieldErrors;
+  const result: Record<string, string> = {};
+  for (const [key, messages] of Object.entries(flattened)) {
+    if (messages?.[0]) {
+      result[key] = messages[0];
+    }
+  }
+  return result;
 }
 
-export async function createOpportunityAction(
+async function saveOpportunity(
   prevState: OpportunityFormState,
   formData: FormData,
+  persist: (data: OpportunityInput) => Promise<void>,
+  fallbackError: string,
 ): Promise<OpportunityFormState> {
   const values = snapshotFormValues(formData);
   const attempt = (prevState.attempt ?? 0) + 1;
@@ -88,18 +83,19 @@ export async function createOpportunityAction(
   if (!parsed.success) {
     return {
       error: "Please fix the highlighted fields.",
-      fieldErrors: collectFieldErrors(parsed.error.issues),
+      fieldErrors: firstFieldErrors(parsed.error),
       values,
       attempt,
     };
   }
 
   try {
-    await db.opportunity.create({
-      data: parsed.data,
-    });
+    await persist(parsed.data);
   } catch (error) {
-    if (isUniqueUrlConflict(error)) {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
       return {
         error: "An opportunity with this Source URL already exists.",
         fieldErrors: { sourceUrl: "This URL is already tracked." },
@@ -107,11 +103,27 @@ export async function createOpportunityAction(
         attempt,
       };
     }
-    return {
-      error: "Failed to save opportunity. Check your database connection.",
-      values,
-      attempt,
-    };
+    return { error: fallbackError, values, attempt };
+  }
+
+  return {};
+}
+
+export async function createOpportunityAction(
+  prevState: OpportunityFormState,
+  formData: FormData,
+): Promise<OpportunityFormState> {
+  const result = await saveOpportunity(
+    prevState,
+    formData,
+    async (data) => {
+      await db.opportunity.create({ data });
+    },
+    "Failed to save opportunity. Check your database connection.",
+  );
+
+  if (result.error) {
+    return result;
   }
 
   revalidatePath("/opportunities");
@@ -123,38 +135,17 @@ export async function updateOpportunityAction(
   prevState: OpportunityFormState,
   formData: FormData,
 ): Promise<OpportunityFormState> {
-  const values = snapshotFormValues(formData);
-  const attempt = (prevState.attempt ?? 0) + 1;
-  const parsed = opportunitySchema.safeParse(extractOpportunityFormInput(formData));
+  const result = await saveOpportunity(
+    prevState,
+    formData,
+    async (data) => {
+      await db.opportunity.update({ where: { id }, data });
+    },
+    "Failed to update opportunity.",
+  );
 
-  if (!parsed.success) {
-    return {
-      error: "Please fix the highlighted fields.",
-      fieldErrors: collectFieldErrors(parsed.error.issues),
-      values,
-      attempt,
-    };
-  }
-
-  try {
-    await db.opportunity.update({
-      where: { id },
-      data: parsed.data,
-    });
-  } catch (error) {
-    if (isUniqueUrlConflict(error)) {
-      return {
-        error: "Another opportunity already uses this Source URL.",
-        fieldErrors: { sourceUrl: "This URL is already tracked." },
-        values,
-        attempt,
-      };
-    }
-    return {
-      error: "Failed to update opportunity.",
-      values,
-      attempt,
-    };
+  if (result.error) {
+    return result;
   }
 
   revalidatePath("/opportunities");

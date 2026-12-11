@@ -39,50 +39,29 @@ export const STATUS_LABELS: Record<OpportunityStatusValue, string> = {
   CLOSED: "Closed",
 };
 
-const optionalTextSchema = z.preprocess((val) => {
-  if (val === undefined || val === null) {
-    return null;
-  }
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    return trimmed === "" ? null : trimmed;
-  }
-  return val;
-}, z.string().nullable());
+const optionalTextSchema = z
+  .string()
+  .trim()
+  .nullish()
+  .transform((val) => (val ? val : null));
 
-const optionalUrlSchema = z.preprocess(
-  (val) => {
-    if (val === undefined || val === null) {
+const optionalUrlSchema = z
+  .union([
+    z.literal(""),
+    z.string().trim().url("Must be a valid URL (including https://)"),
+  ])
+  .nullish()
+  .transform((val) => (val ? val.trim() : null));
+
+const optionalDeadlineSchema = z
+  .union([z.date(), z.string().trim(), z.null(), z.undefined()])
+  .transform((val) => {
+    if (val === undefined || val === null || val === "") {
       return null;
     }
-    if (typeof val === "string") {
-      const trimmed = val.trim();
-      return trimmed === "" ? null : trimmed;
-    }
-    return val;
-  },
-  z
-    .string()
-    .url("Must be a valid URL (including https://)")
-    .nullable(),
-);
-
-const optionalDeadlineSchema = z.preprocess((val) => {
-  if (val === undefined || val === null || val === "") {
-    return null;
-  }
-  if (val instanceof Date) {
-    return val;
-  }
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    if (!trimmed) {
-      return null;
-    }
-    return new Date(trimmed);
-  }
-  return val;
-}, z.date({ error: "Invalid deadline date" }).nullable());
+    return val instanceof Date ? val : new Date(val);
+  })
+  .pipe(z.date({ error: "Invalid deadline date" }).nullable());
 
 const timezoneSchema = z
   .string()
@@ -119,38 +98,37 @@ export const opportunityFilterSchema = z.object({
   status: z.enum(STATUS_VALUES).optional(),
 });
 
-function getStringField(formData: FormData, key: string): string {
-  const value = formData.get(key);
-  return typeof value === "string" ? value : "";
-}
-
 export function extractOpportunityFormInput(formData: FormData): Record<string, unknown> {
-  const rawTimezone = getStringField(formData, "deadlineTimezone").trim() || "Asia/Kolkata";
-  const rawDeadline = getStringField(formData, "deadline").trim();
+  const field = (key: string): string => {
+    const value = formData.get(key);
+    return typeof value === "string" ? value : "";
+  };
+
+  const rawTimezone = field("deadlineTimezone").trim() || "Asia/Kolkata";
+  const rawDeadline = field("deadline").trim();
   const parsedDeadline = rawDeadline
     ? zonedDateTimeLocalToUtc(rawDeadline, rawTimezone) ?? rawDeadline
     : null;
 
-  const rawDocs = getStringField(formData, "requiredDocuments");
-  const requiredDocuments = rawDocs
+  const requiredDocuments = field("requiredDocuments")
     .split(/[\n,]+/)
     .map((item) => item.trim())
-    .filter((item) => item.length > 0);
+    .filter(Boolean);
 
   return {
-    title: getStringField(formData, "title"),
-    organization: getStringField(formData, "organization"),
-    category: getStringField(formData, "category"),
-    sourceUrl: getStringField(formData, "sourceUrl"),
-    sourceText: getStringField(formData, "sourceText"),
+    title: field("title"),
+    organization: field("organization"),
+    category: field("category"),
+    sourceUrl: field("sourceUrl"),
+    sourceText: field("sourceText"),
     deadline: parsedDeadline,
     deadlineTimezone: rawTimezone,
-    location: getStringField(formData, "location"),
+    location: field("location"),
     isRemote: formData.get("isRemote") === "on" || formData.get("isRemote") === "true",
-    stipendOrPrize: getStringField(formData, "stipendOrPrize"),
-    eligibility: getStringField(formData, "eligibility"),
+    stipendOrPrize: field("stipendOrPrize"),
+    eligibility: field("eligibility"),
     requiredDocuments,
-    status: getStringField(formData, "status") || "DISCOVERED",
-    notes: getStringField(formData, "notes"),
+    status: field("status") || "DISCOVERED",
+    notes: field("notes"),
   };
 }

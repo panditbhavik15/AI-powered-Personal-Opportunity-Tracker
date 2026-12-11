@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatDeadlineInTimezone, isValidTimeZone } from "@/lib/deadline";
+import { formatDeadlineInTimezone } from "@/lib/deadline";
 
 export function LocalizedDate({
   dateIso,
@@ -21,14 +21,7 @@ export function LocalizedDate({
     if (Number.isNaN(date.getTime())) {
       return;
     }
-    const safeTz = isValidTimeZone(timeZone) ? timeZone : "UTC";
-    setFormatted(
-      new Intl.DateTimeFormat(undefined, {
-        timeZone: safeTz,
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(date),
-    );
+    setFormatted(formatDeadlineInTimezone(date, timeZone, undefined, false));
   }, [dateIso, timeZone]);
 
   return <time dateTime={dateIso}>{formatted}</time>;
