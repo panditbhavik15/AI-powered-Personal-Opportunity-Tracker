@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   extractOpportunityFormInput,
+  opportunityIdSchema,
   opportunitySchema,
   opportunityStatusSchema,
   type OpportunityInput,
@@ -135,11 +136,20 @@ export async function updateOpportunityAction(
   prevState: OpportunityFormState,
   formData: FormData,
 ): Promise<OpportunityFormState> {
+  const parsedId = opportunityIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return {
+      error: "Invalid opportunity ID.",
+      values: snapshotFormValues(formData),
+      attempt: (prevState.attempt ?? 0) + 1,
+    };
+  }
+
   const result = await saveOpportunity(
     prevState,
     formData,
     async (data) => {
-      await db.opportunity.update({ where: { id }, data });
+      await db.opportunity.update({ where: { id: parsedId.data }, data });
     },
     "Failed to update opportunity.",
   );
@@ -149,40 +159,52 @@ export async function updateOpportunityAction(
   }
 
   revalidatePath("/opportunities");
-  revalidatePath(`/opportunities/${id}`);
-  redirect(`/opportunities/${id}`);
+  revalidatePath(`/opportunities/${parsedId.data}`);
+  redirect(`/opportunities/${parsedId.data}`);
 }
 
 export async function updateOpportunityStatusAction(
   id: string,
   nextStatus: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const parsed = opportunityStatusSchema.safeParse({ status: nextStatus });
-  if (!parsed.success) {
+  const parsedId = opportunityIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid opportunity ID." };
+  }
+
+  const parsedStatus = opportunityStatusSchema.safeParse({ status: nextStatus });
+  if (!parsedStatus.success) {
     return { ok: false, error: "Invalid status value." };
   }
 
   try {
     await db.opportunity.update({
-      where: { id },
-      data: { status: parsed.data.status },
+      where: { id: parsedId.data },
+      data: { status: parsedStatus.data.status },
     });
   } catch {
     return { ok: false, error: "Could not update status." };
   }
 
   revalidatePath("/opportunities");
-  revalidatePath(`/opportunities/${id}`);
+  revalidatePath(`/opportunities/${parsedId.data}`);
   return { ok: true };
 }
 
-export async function deleteOpportunityAction(id: string): Promise<{ error?: string }> {
+export async function deleteOpportunityAction(
+  id: string,
+): Promise<{ ok: false; error: string }> {
+  const parsedId = opportunityIdSchema.safeParse(id);
+  if (!parsedId.success) {
+    return { ok: false, error: "Invalid opportunity ID." };
+  }
+
   try {
     await db.opportunity.delete({
-      where: { id },
+      where: { id: parsedId.data },
     });
   } catch {
-    return { error: "Failed to delete opportunity." };
+    return { ok: false, error: "Failed to delete opportunity." };
   }
 
   revalidatePath("/opportunities");

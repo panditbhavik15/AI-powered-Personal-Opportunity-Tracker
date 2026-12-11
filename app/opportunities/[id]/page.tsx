@@ -6,7 +6,7 @@ import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { StatusSelect } from "@/components/status-select";
 import { db } from "@/lib/db";
 import { formatDeadlineInTimezone, getDaysRemaining } from "@/lib/deadline";
-import { CATEGORY_LABELS } from "@/lib/validators/opportunity";
+import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
 
 export const dynamic = "force-dynamic";
 
@@ -165,14 +165,20 @@ export default async function OpportunityDetailPage({
                 label="Source URL"
                 value={
                   opportunity.sourceUrl ? (
-                    <a
-                      href={opportunity.sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="break-all font-medium text-accent-600 underline hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300"
-                    >
-                      {opportunity.sourceUrl}
-                    </a>
+                    isSafeHttpUrl(opportunity.sourceUrl) ? (
+                      <a
+                        href={opportunity.sourceUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="break-all font-medium text-accent-600 underline hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300"
+                      >
+                        {opportunity.sourceUrl}
+                      </a>
+                    ) : (
+                      <span className="break-all text-base-700 dark:text-base-300">
+                        {opportunity.sourceUrl}
+                      </span>
+                    )
                   ) : (
                     <span className="text-base-500 dark:text-base-400">Not provided</span>
                   )

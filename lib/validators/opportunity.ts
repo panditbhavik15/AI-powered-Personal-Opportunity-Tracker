@@ -39,6 +39,17 @@ export const STATUS_LABELS: Record<OpportunityStatusValue, string> = {
   CLOSED: "Closed",
 };
 
+export function isSafeHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+export const opportunityIdSchema = z.string().trim().min(1, "Opportunity ID is required");
+
 const optionalTextSchema = z
   .string()
   .trim()
@@ -48,7 +59,11 @@ const optionalTextSchema = z
 const optionalUrlSchema = z
   .union([
     z.literal(""),
-    z.string().trim().url("Must be a valid URL (including https://)"),
+    z
+      .string()
+      .trim()
+      .url("Must be a valid URL (including https://)")
+      .refine(isSafeHttpUrl, "URL must use http:// or https://"),
   ])
   .nullish()
   .transform((val) => (val ? val.trim() : null));

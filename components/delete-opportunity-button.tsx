@@ -12,7 +12,7 @@ export function DeleteOpportunityButton({ id }: { id: string }) {
     setError(null);
     startTransition(async () => {
       const result = await deleteOpportunityAction(id);
-      if (result?.error) {
+      if (!result.ok) {
         setError(result.error);
         setConfirming(false);
       }
