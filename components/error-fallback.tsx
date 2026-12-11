@@ -1,16 +1,35 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { startTransition, useEffect } from "react";
 
 export function ErrorFallback({
   title = "Something went wrong",
   message = "We couldn't load this page. Check your database connection and try again.",
+  error,
   reset,
 }: {
   title?: string;
   message?: string;
+  error?: Error & { digest?: string };
   reset: () => void;
 }) {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (error && process.env.NODE_ENV === "development") {
+      console.error(error);
+    }
+  }, [error]);
+
+  function handleRetry() {
+    startTransition(() => {
+      router.refresh();
+      reset();
+    });
+  }
+
   return (
     <section
       role="alert"
@@ -21,7 +40,7 @@ export function ErrorFallback({
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={handleRetry}
           className="rounded-md bg-accent-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-accent-700 dark:bg-accent-600 dark:hover:bg-accent-500"
         >
           Try again

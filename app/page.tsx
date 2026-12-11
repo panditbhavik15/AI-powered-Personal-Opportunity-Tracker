@@ -15,20 +15,34 @@ import {
 
 export const dynamic = "force-dynamic";
 
+async function fetchDashboardData(now: Date) {
+  try {
+    return await Promise.all([
+      db.opportunity.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      db.opportunity.findMany({
+        where: { deadline: { gte: now } },
+        orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
+        take: 25,
+      }),
+      db.opportunity.count(),
+    ]);
+  } catch (error) {
+    console.error("DashboardPage database query failed:", error);
+    if (!process.env.DATABASE_URL) {
+      throw new Error(
+        "Database connection is not configured (missing DATABASE_URL in .env).",
+      );
+    }
+    throw new Error("Unable to load dashboard data from the database.");
+  }
+}
+
 export default async function DashboardPage() {
   const now = new Date();
-  const [statusGroups, upcomingDeadlines, totalCount] = await Promise.all([
-    db.opportunity.groupBy({
-      by: ["status"],
-      _count: { _all: true },
-    }),
-    db.opportunity.findMany({
-      where: { deadline: { gte: now } },
-      orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
-      take: 25,
-    }),
-    db.opportunity.count(),
-  ]);
+  const [statusGroups, upcomingDeadlines, totalCount] = await fetchDashboardData(now);
 
   const countsByStatus = new Map<OpportunityStatusValue, number>();
   for (const status of STATUS_VALUES) {
