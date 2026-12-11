@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { MobileMenu } from "@/components/mobile-menu";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -75,25 +76,7 @@ export default function RootLayout({
               ))}
             </nav>
 
-            <details className="relative md:hidden">
-              <summary className="list-none cursor-pointer rounded-md border border-base-300 bg-white px-3 py-1.5 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:bg-base-900 dark:text-base-100 dark:hover:bg-base-800">
-                Menu
-              </summary>
-              <nav
-                aria-label="Mobile navigation"
-                className="absolute right-0 z-40 mt-2 w-48 rounded-lg border border-base-200 bg-white p-1.5 shadow-lg dark:border-base-700 dark:bg-base-900"
-              >
-                {NAV_LINKS.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="block rounded-md px-3 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:text-base-100 dark:hover:bg-base-800"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-            </details>
+            <MobileMenu links={NAV_LINKS} />
           </div>
         </header>
 

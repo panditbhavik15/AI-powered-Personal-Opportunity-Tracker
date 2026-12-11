@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/submit-button";
 
 export default function ImportOpportunityPage() {
   return (
@@ -82,12 +83,7 @@ export default function ImportOpportunityPage() {
           >
             Skip to blank form
           </Link>
-          <button
-            type="submit"
-            className="rounded-md bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 dark:bg-accent-600 dark:hover:bg-accent-500"
-          >
-            Continue to review form
-          </button>
+          <SubmitButton label="Continue to review form" pendingLabel="Opening..." />
         </div>
       </form>
     </div>

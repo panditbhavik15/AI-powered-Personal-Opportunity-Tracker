@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { useFormStatus } from "react-dom";
+import { SubmitButton } from "@/components/submit-button";
 import type {
   OpportunityFormState,
   OpportunityFormValues,
@@ -59,19 +59,6 @@ function FieldError({ id, message }: { id: string; message?: string }) {
     <p id={id} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">
       {message}
     </p>
-  );
-}
-
-function SubmitButton({ label }: { label: string }) {
-  const { pending } = useFormStatus();
-  return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="rounded-md bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-600 dark:hover:bg-accent-500"
-    >
-      {pending ? "Saving..." : label}
-    </button>
   );
 }
 
