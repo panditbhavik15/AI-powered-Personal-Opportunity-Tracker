@@ -1,1 +1,21 @@
 @import "tailwindcss";
+@config "../tailwind.config.ts";
+
+@layer base {
+  html {
+    color-scheme: light dark;
+  }
+
+  body {
+    @apply bg-base-50 font-sans text-base-900 antialiased dark:bg-base-950 dark:text-base-100;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent-600 dark:outline-accent-500;
+  }
+}

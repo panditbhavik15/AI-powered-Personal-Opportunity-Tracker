@@ -38,45 +38,55 @@ export function OpportunityFilters({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3">
-      <label className="flex items-center gap-2 text-sm">
-        <span className="text-neutral-600">Category</span>
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-base-200 bg-white p-3.5 dark:border-base-800 dark:bg-base-900">
+      <div className="flex items-center gap-2 text-sm">
+        <label
+          htmlFor="filter-category"
+          className="font-medium text-base-700 dark:text-base-200"
+        >
+          Category
+        </label>
         <select
-          aria-label="Filter by category"
+          id="filter-category"
           value={category ?? ""}
           onChange={(e) => updateParam("category", e.target.value)}
-          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-sm"
+          className="rounded-md border border-base-300 bg-white px-2.5 py-1.5 text-sm text-base-900 dark:border-base-700 dark:bg-base-950 dark:text-base-100"
         >
-          <option value="">All</option>
+          <option value="">All categories</option>
           {CATEGORY_VALUES.map((val) => (
             <option key={val} value={val}>
               {CATEGORY_LABELS[val]}
             </option>
           ))}
         </select>
-      </label>
+      </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <span className="text-neutral-600">Status</span>
+      <div className="flex items-center gap-2 text-sm">
+        <label
+          htmlFor="filter-status"
+          className="font-medium text-base-700 dark:text-base-200"
+        >
+          Status
+        </label>
         <select
-          aria-label="Filter by status"
+          id="filter-status"
           value={status ?? ""}
           onChange={(e) => updateParam("status", e.target.value)}
-          className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-sm"
+          className="rounded-md border border-base-300 bg-white px-2.5 py-1.5 text-sm text-base-900 dark:border-base-700 dark:bg-base-950 dark:text-base-100"
         >
-          <option value="">All</option>
+          <option value="">All statuses</option>
           {STATUS_VALUES.map((val) => (
             <option key={val} value={val}>
               {STATUS_LABELS[val]}
             </option>
           ))}
         </select>
-      </label>
+      </div>
 
       {(category || status) && (
         <Link
           href="/opportunities"
-          className="text-sm text-neutral-600 underline hover:text-neutral-900"
+          className="text-sm font-medium text-accent-600 underline hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300"
         >
           Clear filters
         </Link>

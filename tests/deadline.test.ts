@@ -24,22 +24,30 @@ describe("getDaysRemaining", () => {
 describe("getDeadlineBadge", () => {
   const now = new Date("2026-12-11T12:00:00.000Z");
 
-  it("returns null when deadline is missing", () => {
+  it("returns null (neither) when deadline is missing or invalid", () => {
     expect(getDeadlineBadge(null, "DISCOVERED", now)).toBeNull();
+    expect(getDeadlineBadge(undefined, "SAVING", now)).toBeNull();
+    expect(getDeadlineBadge("not-a-date", "DISCOVERED", now)).toBeNull();
   });
 
-  it("returns CLOSING_SOON when deadline is within 7 days", () => {
+  it("returns CLOSING_SOON when deadline is today or within 7 days", () => {
+    expect(
+      getDeadlineBadge(new Date("2026-12-11T12:00:00.000Z"), "DISCOVERED", now),
+    ).toBe("CLOSING_SOON");
     expect(
       getDeadlineBadge(new Date("2026-12-18T12:00:00.000Z"), "DISCOVERED", now),
     ).toBe("CLOSING_SOON");
     expect(
-      getDeadlineBadge(new Date("2026-12-12T00:00:00.000Z"), "APPLIED", now),
+      getDeadlineBadge("2026-12-12T00:00:00.000Z", "APPLIED", now),
     ).toBe("CLOSING_SOON");
   });
 
-  it("returns null when deadline is more than 7 days away", () => {
+  it("returns null (neither) when deadline is more than 7 days away", () => {
     expect(
-      getDeadlineBadge(new Date("2026-12-19T12:00:00.000Z"), "DISCOVERED", now),
+      getDeadlineBadge(new Date("2026-12-18T12:00:01.000Z"), "DISCOVERED", now),
+    ).toBeNull();
+    expect(
+      getDeadlineBadge(new Date("2026-12-19T12:00:00.000Z"), "SAVING", now),
     ).toBeNull();
   });
 
@@ -49,10 +57,12 @@ describe("getDeadlineBadge", () => {
     expect(getDeadlineBadge(past, "SAVING", now)).toBe("EXPIRED");
   });
 
-  it("returns null when past and status is APPLIED or later", () => {
+  it("returns null (neither) when past and status is APPLIED or later", () => {
     const past = new Date("2026-12-10T12:00:00.000Z");
     expect(getDeadlineBadge(past, "APPLIED", now)).toBeNull();
+    expect(getDeadlineBadge(past, "INTERVIEWING", now)).toBeNull();
     expect(getDeadlineBadge(past, "OFFER", now)).toBeNull();
+    expect(getDeadlineBadge(past, "REJECTED", now)).toBeNull();
     expect(getDeadlineBadge(past, "CLOSED", now)).toBeNull();
   });
 });

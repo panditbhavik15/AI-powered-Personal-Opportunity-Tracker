@@ -12,9 +12,11 @@ import {
 export function StatusSelect({
   id,
   currentStatus,
+  labelId,
 }: {
   id: string;
   currentStatus: OpportunityStatusValue;
+  labelId?: string;
 }) {
   const router = useRouter();
   const [status, setStatus] = useState<OpportunityStatusValue>(currentStatus);
@@ -45,11 +47,12 @@ export function StatusSelect({
   return (
     <div className="inline-flex flex-col gap-1">
       <select
-        aria-label="Opportunity status"
+        aria-label={labelId ? undefined : "Opportunity status"}
+        aria-labelledby={labelId}
         value={status}
         onChange={handleChange}
         disabled={isPending}
-        className="rounded-md border border-neutral-300 bg-white px-2.5 py-1 text-sm text-neutral-900 disabled:opacity-60"
+        className="rounded-md border border-base-300 bg-white px-2.5 py-1.5 text-sm text-base-900 disabled:opacity-60 dark:border-base-700 dark:bg-base-950 dark:text-base-100"
       >
         {STATUS_VALUES.map((value) => (
           <option key={value} value={value}>
@@ -57,7 +60,11 @@ export function StatusSelect({
           </option>
         ))}
       </select>
-      {error && <span className="text-xs text-red-600">{error}</span>}
+      {error && (
+        <span role="alert" className="text-xs text-red-700 dark:text-red-300">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteOpportunityButton } from "@/components/delete-opportunity-button";
+import { LocalizedDate } from "@/components/localized-date";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { StatusSelect } from "@/components/status-select";
 import { db } from "@/lib/db";
@@ -17,9 +18,9 @@ function DetailRow({
   value: React.ReactNode;
 }) {
   return (
-    <div className="grid gap-1 border-b border-neutral-100 py-3 sm:grid-cols-3 sm:gap-4 last:border-b-0">
-      <dt className="text-sm font-medium text-neutral-500">{label}</dt>
-      <dd className="text-sm text-neutral-900 sm:col-span-2">{value}</dd>
+    <div className="grid gap-1 border-b border-base-100 py-3.5 last:border-b-0 sm:grid-cols-3 sm:gap-4 dark:border-base-800">
+      <dt className="text-sm font-medium text-base-600 dark:text-base-400">{label}</dt>
+      <dd className="text-sm text-base-900 sm:col-span-2 dark:text-base-100">{value}</dd>
     </div>
   );
 }
@@ -44,170 +45,246 @@ export default async function OpportunityDetailPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-1">
-          <Link
-            href="/opportunities"
-            className="text-sm text-neutral-600 hover:underline"
-          >
-            ← Back to opportunities
-          </Link>
-          <h1 className="text-2xl font-semibold tracking-tight">{opportunity.title}</h1>
-          <p className="text-sm text-neutral-600">
-            {opportunity.organization} · {CATEGORY_LABELS[opportunity.category]}
-          </p>
+      <div className="space-y-2">
+        <Link
+          href="/opportunities"
+          className="inline-block text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
+        >
+          ← Back to opportunities
+        </Link>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold tracking-tight text-base-900 dark:text-base-100">
+            {opportunity.title}
+          </h1>
+          <DeadlineBadge
+            deadline={opportunity.deadline}
+            status={opportunity.status}
+            showDays
+          />
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={`/opportunities/${opportunity.id}/edit`}
-            className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50"
-          >
-            Edit
-          </Link>
-          <DeleteOpportunityButton id={opportunity.id} />
-        </div>
+        <p className="text-sm text-base-600 dark:text-base-300">
+          {opportunity.organization} · {CATEGORY_LABELS[opportunity.category]}
+        </p>
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white p-5">
-        <dl>
-          <DetailRow
-            label="Status"
-            value={
-              <div className="flex flex-wrap items-center gap-3">
-                <StatusSelect id={opportunity.id} currentStatus={opportunity.status} />
-                <StatusBadge status={opportunity.status} />
-                <DeadlineBadge
-                  deadline={opportunity.deadline}
-                  status={opportunity.status}
-                  showDays
-                />
-              </div>
-            }
-          />
-          <DetailRow
-            label="Category"
-            value={CATEGORY_LABELS[opportunity.category]}
-          />
-          <DetailRow label="Organization" value={opportunity.organization} />
-          <DetailRow
-            label="Deadline"
-            value={
-              opportunity.deadline ? (
-                <div className="space-y-0.5">
-                  <div>
-                    {formatDeadlineInTimezone(
-                      opportunity.deadline,
-                      opportunity.deadlineTimezone,
-                    )}
-                  </div>
-                  <div className="text-xs text-neutral-500">
-                    Timezone: {opportunity.deadlineTimezone}
-                    {daysRemaining !== null && (
-                      <>
-                        {" · "}
-                        {daysRemaining < 0
-                          ? `${Math.abs(daysRemaining)} day(s) ago`
-                          : daysRemaining === 0
-                            ? "Due today"
-                            : `${daysRemaining} day(s) remaining`}
-                      </>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <span className="text-neutral-500">
-                  No deadline (Timezone: {opportunity.deadlineTimezone})
-                </span>
-              )
-            }
-          />
-          <DetailRow
-            label="Location"
-            value={opportunity.location ?? <span className="text-neutral-400">—</span>}
-          />
-          <DetailRow label="Remote" value={opportunity.isRemote ? "Yes" : "No"} />
-          <DetailRow
-            label="Stipend / Prize"
-            value={
-              opportunity.stipendOrPrize ?? <span className="text-neutral-400">—</span>
-            }
-          />
-          <DetailRow
-            label="Eligibility"
-            value={opportunity.eligibility ?? <span className="text-neutral-400">—</span>}
-          />
-          <DetailRow
-            label="Required Documents"
-            value={
-              opportunity.requiredDocuments.length > 0 ? (
-                <ul className="list-inside list-disc space-y-0.5">
-                  {opportunity.requiredDocuments.map((doc, idx) => (
-                    <li key={`${doc}-${idx}`}>{doc}</li>
-                  ))}
-                </ul>
-              ) : (
-                <span className="text-neutral-400">None specified</span>
-              )
-            }
-          />
-          <DetailRow
-            label="Source URL"
-            value={
-              opportunity.sourceUrl ? (
-                <a
-                  href={opportunity.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all text-blue-700 underline"
-                >
-                  {opportunity.sourceUrl}
-                </a>
-              ) : (
-                <span className="text-neutral-400">—</span>
-              )
-            }
-          />
-          <DetailRow
-            label="Notes"
-            value={
-              opportunity.notes ? (
-                <p className="whitespace-pre-wrap">{opportunity.notes}</p>
-              ) : (
-                <span className="text-neutral-400">—</span>
-              )
-            }
-          />
-          <DetailRow
-            label="Source Text"
-            value={
-              opportunity.sourceText ? (
-                <pre className="max-h-64 overflow-y-auto whitespace-pre-wrap rounded bg-neutral-50 p-3 font-sans text-xs text-neutral-700">
-                  {opportunity.sourceText}
-                </pre>
-              ) : (
-                <span className="text-neutral-400">—</span>
-              )
-            }
-          />
-          <DetailRow
-            label="Record Metadata"
-            value={
-              <span className="text-xs text-neutral-500">
-                ID: {opportunity.id} · Created{" "}
-                {formatDeadlineInTimezone(
-                  opportunity.createdAt,
-                  opportunity.deadlineTimezone,
-                )}{" "}
-                · Updated{" "}
-                {formatDeadlineInTimezone(
-                  opportunity.updatedAt,
-                  opportunity.deadlineTimezone,
-                )}
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* Main details on the left */}
+        <div className="space-y-6 lg:col-span-2">
+          <section
+            aria-labelledby="details-heading"
+            className="rounded-xl border border-base-200 bg-white p-5 dark:border-base-800 dark:bg-base-900"
+          >
+            <h2
+              id="details-heading"
+              className="mb-2 text-base font-semibold text-base-900 dark:text-base-100"
+            >
+              Opportunity Details
+            </h2>
+            <dl>
+              <DetailRow
+                label="Category"
+                value={CATEGORY_LABELS[opportunity.category]}
+              />
+              <DetailRow label="Organization" value={opportunity.organization} />
+              <DetailRow
+                label="Deadline"
+                value={
+                  opportunity.deadline ? (
+                    <div className="space-y-1">
+                      <div className="font-medium">
+                        <LocalizedDate
+                          dateIso={opportunity.deadline.toISOString()}
+                          timeZone={opportunity.deadlineTimezone}
+                          fallback={formatDeadlineInTimezone(
+                            opportunity.deadline,
+                            opportunity.deadlineTimezone,
+                          )}
+                        />
+                      </div>
+                      <div className="text-xs text-base-600 dark:text-base-400">
+                        Timezone: {opportunity.deadlineTimezone}
+                        {daysRemaining !== null && (
+                          <>
+                            {" · "}
+                            {daysRemaining < 0
+                              ? `${Math.abs(daysRemaining)} day(s) ago`
+                              : daysRemaining === 0
+                                ? "Due today"
+                                : `${daysRemaining} day(s) remaining`}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-base-600 dark:text-base-400">
+                      No deadline (Timezone: {opportunity.deadlineTimezone})
+                    </span>
+                  )
+                }
+              />
+              <DetailRow
+                label="Location"
+                value={
+                  opportunity.location ?? (
+                    <span className="text-base-500 dark:text-base-400">Not specified</span>
+                  )
+                }
+              />
+              <DetailRow label="Remote" value={opportunity.isRemote ? "Yes" : "No"} />
+              <DetailRow
+                label="Stipend / Prize"
+                value={
+                  opportunity.stipendOrPrize ?? (
+                    <span className="text-base-500 dark:text-base-400">Not specified</span>
+                  )
+                }
+              />
+              <DetailRow
+                label="Eligibility"
+                value={
+                  opportunity.eligibility ?? (
+                    <span className="text-base-500 dark:text-base-400">Not specified</span>
+                  )
+                }
+              />
+              <DetailRow
+                label="Required Documents"
+                value={
+                  opportunity.requiredDocuments.length > 0 ? (
+                    <ul className="list-inside list-disc space-y-0.5">
+                      {opportunity.requiredDocuments.map((doc, idx) => (
+                        <li key={`${doc}-${idx}`}>{doc}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-base-500 dark:text-base-400">None specified</span>
+                  )
+                }
+              />
+              <DetailRow
+                label="Source URL"
+                value={
+                  opportunity.sourceUrl ? (
+                    <a
+                      href={opportunity.sourceUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="break-all font-medium text-accent-600 underline hover:text-accent-700 dark:text-accent-400 dark:hover:text-accent-300"
+                    >
+                      {opportunity.sourceUrl}
+                    </a>
+                  ) : (
+                    <span className="text-base-500 dark:text-base-400">Not provided</span>
+                  )
+                }
+              />
+              <DetailRow
+                label="Notes"
+                value={
+                  opportunity.notes ? (
+                    <p className="whitespace-pre-wrap">{opportunity.notes}</p>
+                  ) : (
+                    <span className="text-base-500 dark:text-base-400">No notes yet</span>
+                  )
+                }
+              />
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="source-text-heading"
+            className="rounded-xl border border-base-200 bg-white p-5 dark:border-base-800 dark:bg-base-900"
+          >
+            <h2
+              id="source-text-heading"
+              className="mb-2 text-base font-semibold text-base-900 dark:text-base-100"
+            >
+              Source Text
+            </h2>
+            {opportunity.sourceText ? (
+              <pre className="max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-base-50 p-3 font-sans text-xs text-base-800 dark:bg-base-950 dark:text-base-200">
+                {opportunity.sourceText}
+              </pre>
+            ) : (
+              <p className="text-sm text-base-500 dark:text-base-400">
+                No raw source text saved.
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* Status and actions on the right */}
+        <aside className="space-y-4 lg:col-span-1">
+          <section
+            aria-labelledby="status-actions-heading"
+            className="space-y-4 rounded-xl border border-base-200 bg-white p-5 dark:border-base-800 dark:bg-base-900"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="status-actions-heading"
+                className="text-base font-semibold text-base-900 dark:text-base-100"
+              >
+                Status & Actions
+              </h2>
+              <StatusBadge status={opportunity.status} />
+            </div>
+
+            <div className="space-y-1.5">
+              <span
+                id="detail-status-label"
+                className="block text-xs font-medium text-base-600 dark:text-base-300"
+              >
+                Update status
               </span>
-            }
-          />
-        </dl>
+              <StatusSelect
+                id={opportunity.id}
+                currentStatus={opportunity.status}
+                labelId="detail-status-label"
+              />
+            </div>
+
+            <div className="space-y-2 border-t border-base-200 pt-4 dark:border-base-800">
+              <Link
+                href={`/opportunities/${opportunity.id}/edit`}
+                className="block w-full rounded-md bg-accent-600 px-3.5 py-2 text-center text-sm font-medium text-white hover:bg-accent-700 dark:bg-accent-600 dark:hover:bg-accent-500"
+              >
+                Edit opportunity
+              </Link>
+              <DeleteOpportunityButton id={opportunity.id} />
+            </div>
+          </section>
+
+          <section
+            aria-labelledby="record-metadata-heading"
+            className="space-y-2 rounded-xl border border-base-200 bg-white p-5 text-xs text-base-600 dark:border-base-800 dark:bg-base-900 dark:text-base-300"
+          >
+            <h2
+              id="record-metadata-heading"
+              className="text-sm font-semibold text-base-900 dark:text-base-100"
+            >
+              Record Metadata
+            </h2>
+            <p>
+              <span className="font-medium">ID:</span> {opportunity.id}
+            </p>
+            <p>
+              <span className="font-medium">Created:</span>{" "}
+              <LocalizedDate
+                dateIso={opportunity.createdAt.toISOString()}
+                timeZone={opportunity.deadlineTimezone}
+              />{" "}
+              ({opportunity.deadlineTimezone})
+            </p>
+            <p>
+              <span className="font-medium">Updated:</span>{" "}
+              <LocalizedDate
+                dateIso={opportunity.updatedAt.toISOString()}
+                timeZone={opportunity.deadlineTimezone}
+              />{" "}
+              ({opportunity.deadlineTimezone})
+            </p>
+          </section>
+        </aside>
       </div>
     </div>
   );

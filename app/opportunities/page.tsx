@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { DeadlineBadge } from "@/components/opportunity-badges";
+import {
+  OpportunitiesView,
+  type OpportunityListItem,
+} from "@/components/opportunities-view";
 import { OpportunityFilters } from "@/components/opportunity-filters";
-import { StatusSelect } from "@/components/status-select";
 import { db } from "@/lib/db";
 import { formatDeadlineInTimezone } from "@/lib/deadline";
 import {
-  CATEGORY_LABELS,
   opportunityFilterSchema,
   type CategoryValue,
   type OpportunityStatusValue,
@@ -45,74 +46,84 @@ export default async function OpportunitiesPage({
     ],
   });
 
+  const listItems: OpportunityListItem[] = opportunities.map((opp) => ({
+    id: opp.id,
+    title: opp.title,
+    organization: opp.organization,
+    category: opp.category,
+    status: opp.status,
+    deadlineIso: opp.deadline ? opp.deadline.toISOString() : null,
+    deadlineFallback: formatDeadlineInTimezone(opp.deadline, opp.deadlineTimezone),
+    deadlineTimezone: opp.deadlineTimezone,
+    location: opp.location,
+    isRemote: opp.isRemote,
+  }));
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Opportunities</h1>
-          <p className="text-sm text-neutral-600">
-            Sorted by upcoming deadline (deadlines without a date appear last).
+          <h1 className="text-2xl font-semibold tracking-tight text-base-900 dark:text-base-100">
+            Opportunities
+          </h1>
+          <p className="mt-1 text-sm text-base-600 dark:text-base-300">
+            Sorted by upcoming deadline (items without a deadline appear last).
           </p>
         </div>
-        <Link
-          href="/opportunities/new"
-          className="rounded-md bg-neutral-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-neutral-800"
-        >
-          New Opportunity
-        </Link>
+
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/opportunities/import"
+            className="rounded-md border border-base-300 bg-white px-3.5 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:bg-base-900 dark:text-base-100 dark:hover:bg-base-800"
+          >
+            Import from link
+          </Link>
+          <Link
+            href="/opportunities/new"
+            className="rounded-md bg-accent-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-accent-700 dark:bg-accent-600 dark:hover:bg-accent-500"
+          >
+            New Opportunity
+          </Link>
+        </div>
       </div>
 
       <OpportunityFilters category={activeCategory} status={activeStatus} />
 
-      {opportunities.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-8 text-center text-sm text-neutral-600">
-          {activeCategory || activeStatus
-            ? "No opportunities match the selected filters."
-            : "No opportunities tracked yet. Add your first one!"}
+      {listItems.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-base-300 bg-white p-8 text-center dark:border-base-700 dark:bg-base-900">
+          <p className="text-sm font-medium text-base-900 dark:text-base-100">
+            {activeCategory || activeStatus
+              ? "No opportunities match the selected filters."
+              : "No opportunities yet. Import your first one from a link."}
+          </p>
+          <div className="mt-4 flex justify-center gap-3">
+            {activeCategory || activeStatus ? (
+              <Link
+                href="/opportunities"
+                className="rounded-md border border-base-300 px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:text-base-100 dark:hover:bg-base-800"
+              >
+                Clear filters
+              </Link>
+            ) : (
+              <>
+                <Link
+                  href="/opportunities/import"
+                  className="rounded-md bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700"
+                >
+                  Import from link
+                </Link>
+                <Link
+                  href="/opportunities/new"
+                  className="rounded-md border border-base-300 px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:text-base-100 dark:hover:bg-base-800"
+                >
+                  Add manually
+                </Link>
+              </>
+            )}
+          </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-neutral-200 bg-white">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase text-neutral-500">
-              <tr>
-                <th className="px-4 py-3 font-medium">Title</th>
-                <th className="px-4 py-3 font-medium">Organization</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Deadline</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {opportunities.map((opp) => (
-                <tr key={opp.id} className="hover:bg-neutral-50">
-                  <td className="px-4 py-3 font-medium">
-                    <Link
-                      href={`/opportunities/${opp.id}`}
-                      className="text-neutral-900 underline-offset-2 hover:underline"
-                    >
-                      {opp.title}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-neutral-700">{opp.organization}</td>
-                  <td className="px-4 py-3 text-neutral-700">
-                    {CATEGORY_LABELS[opp.category]}
-                  </td>
-                  <td className="px-4 py-3 text-neutral-700">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span>
-                        {formatDeadlineInTimezone(opp.deadline, opp.deadlineTimezone)}
-                      </span>
-                      <DeadlineBadge deadline={opp.deadline} status={opp.status} showDays />
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusSelect id={opp.id} currentStatus={opp.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <OpportunitiesView items={listItems} />
       )}
     </div>
   );

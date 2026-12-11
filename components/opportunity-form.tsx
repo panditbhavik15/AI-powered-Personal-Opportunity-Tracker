@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import type {
   OpportunityFormState,
   OpportunityFormValues,
@@ -24,13 +25,54 @@ interface OpportunityFormProps {
 }
 
 const INPUT_CLASS =
-  "w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 focus:border-neutral-900 focus:outline-none";
+  "w-full rounded-md border border-base-300 bg-white px-3 py-2 text-sm text-base-900 placeholder:text-base-400 aria-[invalid=true]:border-red-600 dark:border-base-700 dark:bg-base-950 dark:text-base-100 dark:aria-[invalid=true]:border-red-500";
 
-function FieldError({ message }: { message?: string }) {
+function FieldLabel({
+  htmlFor,
+  children,
+  required = false,
+}: {
+  htmlFor: string;
+  children: React.ReactNode;
+  required?: boolean;
+}) {
+  return (
+    <label
+      htmlFor={htmlFor}
+      className="mb-1.5 block text-sm font-medium text-base-800 dark:text-base-200"
+    >
+      {children}
+      {required && (
+        <span aria-hidden="true" className="ml-1 text-red-600 dark:text-red-400">
+          *
+        </span>
+      )}
+    </label>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
   if (!message) {
     return null;
   }
-  return <p className="mt-1 text-xs text-red-600">{message}</p>;
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs text-red-700 dark:text-red-300">
+      {message}
+    </p>
+  );
+}
+
+function SubmitButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="rounded-md bg-accent-600 px-4 py-2 text-sm font-medium text-white hover:bg-accent-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-accent-600 dark:hover:bg-accent-500"
+    >
+      {pending ? "Saving..." : label}
+    </button>
+  );
 }
 
 export function OpportunityForm({
@@ -39,7 +81,7 @@ export function OpportunityForm({
   submitLabel,
   cancelHref,
 }: OpportunityFormProps) {
-  const [state, formAction, isPending] = useActionState(action, {});
+  const [state, formAction] = useActionState(action, {});
   const values: Partial<OpportunityFormValues> = state.values ?? initialValues ?? {};
   const fieldErrors = state.fieldErrors ?? {};
 
@@ -47,254 +89,309 @@ export function OpportunityForm({
     <form
       key={state.attempt ?? 0}
       action={formAction}
-      className="space-y-5 rounded-lg border border-neutral-200 bg-white p-6"
+      className="space-y-6 rounded-xl border border-base-200 bg-white p-6 dark:border-base-800 dark:bg-base-900"
     >
+      <p className="text-xs text-base-600 dark:text-base-300">
+        Fields marked with <span className="font-semibold text-red-600 dark:text-red-400">*</span>{" "}
+        are required.
+      </p>
+
       {state.error && (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200"
+        >
           {state.error}
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="title" className="mb-1 block text-sm font-medium">
-            Title *
-          </label>
-          <input
-            id="title"
-            name="title"
-            type="text"
-            required
-            defaultValue={values.title ?? ""}
-            placeholder="Software Engineering Intern"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={fieldErrors.title} />
-        </div>
+      {/* Group 1: Basic Info */}
+      <fieldset className="space-y-4 border-b border-base-200 pb-6 dark:border-base-800">
+        <legend className="text-base font-semibold text-base-900 dark:text-base-100">
+          Basic Information
+        </legend>
 
-        <div>
-          <label htmlFor="organization" className="mb-1 block text-sm font-medium">
-            Organization *
-          </label>
-          <input
-            id="organization"
-            name="organization"
-            type="text"
-            required
-            defaultValue={values.organization ?? ""}
-            placeholder="Acme Corp"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={fieldErrors.organization} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="category" className="mb-1 block text-sm font-medium">
-            Category *
-          </label>
-          <select
-            id="category"
-            name="category"
-            defaultValue={values.category ?? "INTERNSHIP"}
-            className={INPUT_CLASS}
-          >
-            {CATEGORY_VALUES.map((cat) => (
-              <option key={cat} value={cat}>
-                {CATEGORY_LABELS[cat]}
-              </option>
-            ))}
-          </select>
-          <FieldError message={fieldErrors.category} />
-        </div>
-
-        <div>
-          <label htmlFor="status" className="mb-1 block text-sm font-medium">
-            Status
-          </label>
-          <select
-            id="status"
-            name="status"
-            defaultValue={values.status ?? "DISCOVERED"}
-            className={INPUT_CLASS}
-          >
-            {STATUS_VALUES.map((st) => (
-              <option key={st} value={st}>
-                {STATUS_LABELS[st]}
-              </option>
-            ))}
-          </select>
-          <FieldError message={fieldErrors.status} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="deadline" className="mb-1 block text-sm font-medium">
-            Deadline
-          </label>
-          <input
-            id="deadline"
-            name="deadline"
-            type="datetime-local"
-            defaultValue={values.deadline ?? ""}
-            className={INPUT_CLASS}
-          />
-          <FieldError message={fieldErrors.deadline} />
-        </div>
-
-        <div>
-          <label htmlFor="deadlineTimezone" className="mb-1 block text-sm font-medium">
-            Deadline Timezone
-          </label>
-          <input
-            id="deadlineTimezone"
-            name="deadlineTimezone"
-            type="text"
-            defaultValue={values.deadlineTimezone ?? "Asia/Kolkata"}
-            placeholder="Asia/Kolkata"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={fieldErrors.deadlineTimezone} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label htmlFor="location" className="mb-1 block text-sm font-medium">
-            Location
-          </label>
-          <input
-            id="location"
-            name="location"
-            type="text"
-            defaultValue={values.location ?? ""}
-            placeholder="Bengaluru, India"
-            className={INPUT_CLASS}
-          />
-          <FieldError message={fieldErrors.location} />
-        </div>
-
-        <div className="flex items-end pb-2">
-          <label className="inline-flex items-center gap-2 text-sm font-medium">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="title" required>
+              Title
+            </FieldLabel>
             <input
-              name="isRemote"
-              type="checkbox"
-              defaultChecked={values.isRemote ?? false}
-              className="h-4 w-4 rounded border-neutral-300"
+              id="title"
+              name="title"
+              type="text"
+              required
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-describedby={fieldErrors.title ? "title-error" : undefined}
+              defaultValue={values.title ?? ""}
+              placeholder="Software Engineering Intern"
+              className={INPUT_CLASS}
             />
-            Remote friendly
-          </label>
-        </div>
-      </div>
+            <FieldError id="title-error" message={fieldErrors.title} />
+          </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="organization" required>
+              Organization
+            </FieldLabel>
+            <input
+              id="organization"
+              name="organization"
+              type="text"
+              required
+              aria-invalid={Boolean(fieldErrors.organization)}
+              aria-describedby={
+                fieldErrors.organization ? "organization-error" : undefined
+              }
+              defaultValue={values.organization ?? ""}
+              placeholder="Acme Corp"
+              className={INPUT_CLASS}
+            />
+            <FieldError id="organization-error" message={fieldErrors.organization} />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="category" required>
+              Category
+            </FieldLabel>
+            <select
+              id="category"
+              name="category"
+              required
+              aria-invalid={Boolean(fieldErrors.category)}
+              aria-describedby={fieldErrors.category ? "category-error" : undefined}
+              defaultValue={values.category ?? "INTERNSHIP"}
+              className={INPUT_CLASS}
+            >
+              {CATEGORY_VALUES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {CATEGORY_LABELS[cat]}
+                </option>
+              ))}
+            </select>
+            <FieldError id="category-error" message={fieldErrors.category} />
+          </div>
+
+          <div>
+            <FieldLabel htmlFor="status">Status</FieldLabel>
+            <select
+              id="status"
+              name="status"
+              aria-invalid={Boolean(fieldErrors.status)}
+              aria-describedby={fieldErrors.status ? "status-error" : undefined}
+              defaultValue={values.status ?? "DISCOVERED"}
+              className={INPUT_CLASS}
+            >
+              {STATUS_VALUES.map((st) => (
+                <option key={st} value={st}>
+                  {STATUS_LABELS[st]}
+                </option>
+              ))}
+            </select>
+            <FieldError id="status-error" message={fieldErrors.status} />
+          </div>
+        </div>
+      </fieldset>
+
+      {/* Group 2: Schedule & Location */}
+      <fieldset className="space-y-4 border-b border-base-200 pb-6 dark:border-base-800">
+        <legend className="text-base font-semibold text-base-900 dark:text-base-100">
+          Schedule & Location
+        </legend>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="deadline">Deadline</FieldLabel>
+            <input
+              id="deadline"
+              name="deadline"
+              type="datetime-local"
+              aria-invalid={Boolean(fieldErrors.deadline)}
+              aria-describedby={fieldErrors.deadline ? "deadline-error" : undefined}
+              defaultValue={values.deadline ?? ""}
+              className={INPUT_CLASS}
+            />
+            <FieldError id="deadline-error" message={fieldErrors.deadline} />
+          </div>
+
+          <div>
+            <FieldLabel htmlFor="deadlineTimezone">Deadline Timezone</FieldLabel>
+            <input
+              id="deadlineTimezone"
+              name="deadlineTimezone"
+              type="text"
+              aria-invalid={Boolean(fieldErrors.deadlineTimezone)}
+              aria-describedby={
+                fieldErrors.deadlineTimezone ? "deadlineTimezone-error" : undefined
+              }
+              defaultValue={values.deadlineTimezone ?? "Asia/Kolkata"}
+              placeholder="Asia/Kolkata"
+              className={INPUT_CLASS}
+            />
+            <FieldError
+              id="deadlineTimezone-error"
+              message={fieldErrors.deadlineTimezone}
+            />
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="location">Location</FieldLabel>
+            <input
+              id="location"
+              name="location"
+              type="text"
+              aria-invalid={Boolean(fieldErrors.location)}
+              aria-describedby={fieldErrors.location ? "location-error" : undefined}
+              defaultValue={values.location ?? ""}
+              placeholder="Bengaluru, India"
+              className={INPUT_CLASS}
+            />
+            <FieldError id="location-error" message={fieldErrors.location} />
+          </div>
+
+          <div className="flex items-end pb-2">
+            <label
+              htmlFor="isRemote"
+              className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-base-800 dark:text-base-200"
+            >
+              <input
+                id="isRemote"
+                name="isRemote"
+                type="checkbox"
+                defaultChecked={values.isRemote ?? false}
+                className="h-4 w-4 rounded border-base-300 text-accent-600 dark:border-base-700"
+              />
+              Remote friendly
+            </label>
+          </div>
+        </div>
+      </fieldset>
+
+      {/* Group 3: Compensation & Requirements */}
+      <fieldset className="space-y-4 border-b border-base-200 pb-6 dark:border-base-800">
+        <legend className="text-base font-semibold text-base-900 dark:text-base-100">
+          Compensation & Eligibility
+        </legend>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <FieldLabel htmlFor="stipendOrPrize">Stipend or Prize</FieldLabel>
+            <input
+              id="stipendOrPrize"
+              name="stipendOrPrize"
+              type="text"
+              aria-invalid={Boolean(fieldErrors.stipendOrPrize)}
+              aria-describedby={
+                fieldErrors.stipendOrPrize ? "stipendOrPrize-error" : undefined
+              }
+              defaultValue={values.stipendOrPrize ?? ""}
+              placeholder="₹50,000/month or $5,000 prize pool"
+              className={INPUT_CLASS}
+            />
+            <FieldError id="stipendOrPrize-error" message={fieldErrors.stipendOrPrize} />
+          </div>
+
+          <div>
+            <FieldLabel htmlFor="eligibility">Eligibility</FieldLabel>
+            <input
+              id="eligibility"
+              name="eligibility"
+              type="text"
+              aria-invalid={Boolean(fieldErrors.eligibility)}
+              aria-describedby={fieldErrors.eligibility ? "eligibility-error" : undefined}
+              defaultValue={values.eligibility ?? ""}
+              placeholder="B.Tech / M.Tech students graduating in 2027"
+              className={INPUT_CLASS}
+            />
+            <FieldError id="eligibility-error" message={fieldErrors.eligibility} />
+          </div>
+        </div>
+
         <div>
-          <label htmlFor="stipendOrPrize" className="mb-1 block text-sm font-medium">
-            Stipend or Prize
-          </label>
-          <input
-            id="stipendOrPrize"
-            name="stipendOrPrize"
-            type="text"
-            defaultValue={values.stipendOrPrize ?? ""}
-            placeholder="₹50,000/month or $5,000 prize pool"
+          <FieldLabel htmlFor="requiredDocuments">Required Documents</FieldLabel>
+          <textarea
+            id="requiredDocuments"
+            name="requiredDocuments"
+            rows={2}
+            aria-invalid={Boolean(fieldErrors.requiredDocuments)}
+            aria-describedby={
+              fieldErrors.requiredDocuments ? "requiredDocuments-error" : undefined
+            }
+            defaultValue={values.requiredDocuments ?? ""}
+            placeholder="Resume, Transcript, Cover Letter (comma or newline separated)"
             className={INPUT_CLASS}
           />
-          <FieldError message={fieldErrors.stipendOrPrize} />
+          <FieldError
+            id="requiredDocuments-error"
+            message={fieldErrors.requiredDocuments}
+          />
         </div>
+      </fieldset>
+
+      {/* Group 4: Source & Notes */}
+      <fieldset className="space-y-4">
+        <legend className="text-base font-semibold text-base-900 dark:text-base-100">
+          Source & Notes
+        </legend>
 
         <div>
-          <label htmlFor="sourceUrl" className="mb-1 block text-sm font-medium">
-            Source URL
-          </label>
+          <FieldLabel htmlFor="sourceUrl">Source URL</FieldLabel>
           <input
             id="sourceUrl"
             name="sourceUrl"
             type="url"
+            aria-invalid={Boolean(fieldErrors.sourceUrl)}
+            aria-describedby={fieldErrors.sourceUrl ? "sourceUrl-error" : undefined}
             defaultValue={values.sourceUrl ?? ""}
             placeholder="https://example.com/opportunity"
             className={INPUT_CLASS}
           />
-          <FieldError message={fieldErrors.sourceUrl} />
+          <FieldError id="sourceUrl-error" message={fieldErrors.sourceUrl} />
         </div>
-      </div>
 
-      <div>
-        <label htmlFor="eligibility" className="mb-1 block text-sm font-medium">
-          Eligibility
-        </label>
-        <input
-          id="eligibility"
-          name="eligibility"
-          type="text"
-          defaultValue={values.eligibility ?? ""}
-          placeholder="B.Tech / M.Tech students graduating in 2027"
-          className={INPUT_CLASS}
-        />
-        <FieldError message={fieldErrors.eligibility} />
-      </div>
+        <div>
+          <FieldLabel htmlFor="notes">Notes</FieldLabel>
+          <textarea
+            id="notes"
+            name="notes"
+            rows={3}
+            aria-invalid={Boolean(fieldErrors.notes)}
+            aria-describedby={fieldErrors.notes ? "notes-error" : undefined}
+            defaultValue={values.notes ?? ""}
+            placeholder="Referral contact, prep checklist, etc."
+            className={INPUT_CLASS}
+          />
+          <FieldError id="notes-error" message={fieldErrors.notes} />
+        </div>
 
-      <div>
-        <label htmlFor="requiredDocuments" className="mb-1 block text-sm font-medium">
-          Required Documents
-        </label>
-        <textarea
-          id="requiredDocuments"
-          name="requiredDocuments"
-          rows={2}
-          defaultValue={values.requiredDocuments ?? ""}
-          placeholder="Resume, Transcript, Cover Letter (comma or newline separated)"
-          className={INPUT_CLASS}
-        />
-        <FieldError message={fieldErrors.requiredDocuments} />
-      </div>
+        <div>
+          <FieldLabel htmlFor="sourceText">Source Text (raw pasted post)</FieldLabel>
+          <textarea
+            id="sourceText"
+            name="sourceText"
+            rows={3}
+            aria-invalid={Boolean(fieldErrors.sourceText)}
+            aria-describedby={fieldErrors.sourceText ? "sourceText-error" : undefined}
+            defaultValue={values.sourceText ?? ""}
+            placeholder="Paste raw posting details for future reference"
+            className={INPUT_CLASS}
+          />
+          <FieldError id="sourceText-error" message={fieldErrors.sourceText} />
+        </div>
+      </fieldset>
 
-      <div>
-        <label htmlFor="notes" className="mb-1 block text-sm font-medium">
-          Notes
-        </label>
-        <textarea
-          id="notes"
-          name="notes"
-          rows={3}
-          defaultValue={values.notes ?? ""}
-          placeholder="Referral contact, prep checklist, etc."
-          className={INPUT_CLASS}
-        />
-        <FieldError message={fieldErrors.notes} />
-      </div>
-
-      <div>
-        <label htmlFor="sourceText" className="mb-1 block text-sm font-medium">
-          Source Text (raw pasted post)
-        </label>
-        <textarea
-          id="sourceText"
-          name="sourceText"
-          rows={3}
-          defaultValue={values.sourceText ?? ""}
-          placeholder="Paste raw posting details for future reference"
-          className={INPUT_CLASS}
-        />
-        <FieldError message={fieldErrors.sourceText} />
-      </div>
-
-      <div className="flex items-center justify-end gap-3 pt-2">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-base-200 pt-4 dark:border-base-800">
         <Link
           href={cancelHref}
-          className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 hover:bg-neutral-50"
+          className="rounded-md border border-base-300 px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:text-base-100 dark:hover:bg-base-800"
         >
           Cancel
         </Link>
-        <button
-          type="submit"
-          disabled={isPending}
-          className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-60"
-        >
-          {isPending ? "Saving..." : submitLabel}
-        </button>
+        <SubmitButton label={submitLabel} />
       </div>
     </form>
   );

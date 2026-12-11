@@ -25,14 +25,18 @@ export default async function EditOpportunityPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Edit Opportunity</h1>
-          <p className="text-sm text-neutral-600">{opportunity.title}</p>
+          <h1 className="text-2xl font-semibold tracking-tight text-base-900 dark:text-base-100">
+            Edit Opportunity
+          </h1>
+          <p className="mt-1 text-sm text-base-600 dark:text-base-300">
+            {opportunity.title}
+          </p>
         </div>
         <Link
           href={`/opportunities/${opportunity.id}`}
-          className="text-sm text-neutral-600 hover:underline"
+          className="text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
         >
           Back to detail
         </Link>
