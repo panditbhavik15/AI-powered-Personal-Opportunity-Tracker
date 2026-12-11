@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { MobileMenu } from "@/components/mobile-menu";
@@ -36,7 +39,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-base-50 text-base-900 dark:bg-base-950 dark:text-base-100">
+      <body className="flex min-h-screen flex-col bg-base-50 text-base-900 dark:bg-base-950 dark:text-base-100">
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-accent-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
@@ -80,9 +83,16 @@ export default function RootLayout({
           </div>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6">
           {children}
         </main>
+
+        <footer className="border-t border-base-200 bg-white/80 dark:border-base-800 dark:bg-base-900/80">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-base-600 sm:px-6 dark:text-base-400">
+            <span>OpportunityOS · © 2026 panditbhavik15</span>
+            <span>Licensed under Apache-2.0</span>
+          </div>
+        </footer>
       </body>
     </html>
   );

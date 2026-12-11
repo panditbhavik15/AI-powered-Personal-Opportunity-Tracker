@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {

@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 export function LoadingSkeleton({ rows = 4 }: { rows?: number }) {
   return (
     <div role="status" aria-live="polite" className="space-y-4">

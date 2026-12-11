@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const CLOSING_SOON_DAYS = 7;
 

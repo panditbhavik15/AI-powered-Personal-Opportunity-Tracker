@@ -1,5 +1,8 @@
 "use client";
 
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useEffect } from "react";

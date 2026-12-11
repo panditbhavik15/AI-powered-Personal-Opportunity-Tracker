@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 import { getDaysRemaining, getDeadlineBadge } from "@/lib/deadline";
 import { STATUS_LABELS, type OpportunityStatusValue } from "@/lib/validators/opportunity";
 
