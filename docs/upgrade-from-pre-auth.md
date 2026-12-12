@@ -59,3 +59,12 @@ ALTER TABLE `Opportunity`
 ```
 
 For a fresh database, `prisma migrate deploy` applies the init migration and no manual step is needed.
+
+For an upgraded database, the manual SQL above already brings the schema to the post-auth shape, so the init migration must be recorded as applied without re-running it. After applying the SQL, run:
+
+```bash
+npx prisma migrate resolve --applied 20261212155012_init
+npx prisma migrate deploy
+```
+
+`migrate resolve` marks the init migration as applied; `migrate deploy` then reports no pending migrations. Confirm the backfill with `SELECT id, userId FROM Opportunity;` (existing rows should show `userId = 'legacy-migrated-user'`).
