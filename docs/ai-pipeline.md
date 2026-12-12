@@ -96,7 +96,7 @@ The fit score is a later step, and it must be explainable:
 
 ## Configuration and Cost
 
-- `AI_EXTRACTION_ENABLED` — off by default. When off, the import page keeps today's behavior.
+- `AI_EXTRACTION_ENABLED` — not yet wired. When off, the import page keeps today's manual handoff behavior.
 - `AI_PROVIDER_API_KEY` — server-side only. Add the name to `.env.example`, never the value.
 - Log the token count and the result per request, so cost is visible.
 - Rate limit per IP before authentication exists.

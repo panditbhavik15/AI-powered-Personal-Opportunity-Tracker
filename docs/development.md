@@ -47,11 +47,13 @@ There is no `lint` script and no ESLint dependency. Type checking is done with `
 
 ## Tests
 
-`npm test` runs six suites with 31 tests:
+`npm test` runs eight suites with 45 tests:
 
 | Suite | Covers |
 | --- | --- |
 | `tests/deadline.test.ts` | Day counts, closing-soon and expired badges, deadline formatting with and without a zone label, timezone conversion helpers. |
+| `tests/import-handoff.test.ts` | POST import Server Action validation, and the no-GET-method check. |
+| `tests/not-found-status.test.ts` | `generateMetadata` and proxy return a 404 for a missing record. |
 | `tests/opportunity-validator.test.ts` | Zod schema rules and form-input extraction. |
 | `tests/security.source-url-xss.test.ts` | Rejection of non-HTTP(S) URLs. |
 | `tests/actions.failure-paths.test.ts` | Server Action error paths. |

@@ -3,6 +3,8 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { Metadata } from "next";
 import { DeleteOpportunityButton } from "@/components/delete-opportunity-button";
 import { LocalizedDate } from "@/components/localized-date";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
@@ -12,6 +14,26 @@ import { formatDeadlineInTimezone, getDaysRemaining } from "@/lib/deadline";
 import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
 
 export const dynamic = "force-dynamic";
+
+const getOpportunity = cache(async (id: string) => {
+  return db.opportunity.findUnique({ where: { id } });
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const opportunity = await getOpportunity(id);
+  if (!opportunity) {
+    notFound();
+  }
+  return {
+    title: `${opportunity.title} — OpportunityOS`,
+    description: `${opportunity.organization} · ${CATEGORY_LABELS[opportunity.category]}`,
+  };
+}
 
 function DetailRow({
   label,
@@ -34,9 +56,7 @@ export default async function OpportunityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const opportunity = await db.opportunity.findUnique({
-    where: { id },
-  });
+  const opportunity = await getOpportunity(id);
 
   if (!opportunity) {
     notFound();
@@ -71,7 +91,6 @@ export default async function OpportunityDetailPage({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        {/* Main details on the left */}
         <div className="space-y-6 lg:col-span-2">
           <section
             aria-labelledby="details-heading"
@@ -222,7 +241,6 @@ export default async function OpportunityDetailPage({
           </section>
         </div>
 
-        {/* Status and actions on the right */}
         <aside className="space-y-4 lg:col-span-1">
           <section
             aria-labelledby="status-actions-heading"

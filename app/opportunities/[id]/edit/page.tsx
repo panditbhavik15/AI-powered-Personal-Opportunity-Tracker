@@ -3,6 +3,8 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { Metadata } from "next";
 import { OpportunityForm } from "@/components/opportunity-form";
 import { updateOpportunityAction } from "@/lib/actions/opportunity";
 import { db } from "@/lib/db";
@@ -10,15 +12,30 @@ import { utcToZonedDateTimeLocal } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
 
+const getOpportunity = cache(async (id: string) => {
+  return db.opportunity.findUnique({ where: { id } });
+});
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const opportunity = await getOpportunity(id);
+  if (!opportunity) {
+    notFound();
+  }
+  return { title: `Edit ${opportunity.title} — OpportunityOS` };
+}
+
 export default async function EditOpportunityPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const opportunity = await db.opportunity.findUnique({
-    where: { id },
-  });
+  const opportunity = await getOpportunity(id);
 
   if (!opportunity) {
     notFound();

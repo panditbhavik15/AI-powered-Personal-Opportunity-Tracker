@@ -9,9 +9,9 @@ Each item below was checked against the code. Items marked **Reproduced** were a
 | KI-1 | Dashboard, list | High | Fixed | Pages error whenever any opportunity has a deadline. |
 | KI-2 | Detail page | High | Fixed | Detail page errors for records that have a deadline. |
 | KI-3 | Security | High | Code review | No authentication or authorization. |
-| KI-4 | Routing | Medium | Reproduced | A missing opportunity ID returns HTTP 200. |
+| KI-4 | Routing | Medium | Fixed | A missing opportunity ID returns HTTP 200. |
 | KI-5 | Database | Medium | Code review | No committed migrations. |
-| KI-6 | Security, privacy | Medium | Code review | Import puts posting text in the URL. |
+| KI-6 | Security, privacy | Medium | Fixed | Import puts posting text in the URL. |
 | KI-7 | Dependencies | Medium | Reproduced | `npm audit` reports 4 high-severity findings. |
 
 ## KI-1: Dashboard and list error when a deadline is set — FIXED
@@ -57,15 +57,21 @@ TypeError: Invalid option : option
 
 **Mitigation today:** Run the app only on a trusted, private network or behind an access-control layer you manage outside this repository.
 
-## KI-4: Missing opportunity IDs return HTTP 200
+## KI-4: Missing opportunity IDs return HTTP 200 — FIXED
 
-**Area:** `/opportunities/[id]` (the edit route, `/opportunities/[id]/edit`, was not checked)
+**Area:** `/opportunities/[id]` and `/opportunities/[id]/edit`
 
-**Symptom:** Requesting an ID that does not exist renders the not-found UI, but the HTTP status is 200.
+**Symptom:** Requesting an ID that does not exist rendered the not-found UI, but the HTTP status was 200.
 
 **Evidence:** `GET /opportunities/does-not-exist` returned HTTP 200. The response body contains the Next.js digest `NEXT_HTTP_ERROR_FALLBACK;404` and the "not found" text.
 
-**Impact:** Search engines, uptime monitors, and log-based alerts see a successful response for a missing record.
+**Cause:** The route has a `loading.tsx`, so the response starts streaming before `notFound()` runs. Once streaming starts, Next.js cannot change the status code, so it stays 200. The same happens with `generateMetadata`: metadata is streamed after the shell.
+
+**Fix:** Add `proxy.ts` at the project root. It runs before any route renders. For `/opportunities/<id>` and `/opportunities/<id>/edit`, it checks the database. When the record is missing, it returns a `404` response directly, before streaming starts. The page still calls `notFound()` as a fallback for client-side navigations. The check is skipped for RSC requests so the page can render its own not-found UI there.
+
+**Test coverage:** `tests/not-found-status.test.ts` checks that `generateMetadata` calls `notFound()`, that `proxy` returns 404 for a missing record on both routes, that it passes an existing record through, and that it skips the database check for RSC and reserved segments.
+
+**Note:** the proxy opens its own Prisma client. On a database error it lets the request through so the page can handle it.
 
 ## KI-5: No committed migrations
 
@@ -75,13 +81,13 @@ TypeError: Invalid option : option
 
 **Impact:** A fresh database has no migration history. `CONTRIBUTING.md` and the README tell contributors to run `npx prisma migrate dev`, which creates the first migration locally. A database created with `prisma db push` reports "not managed by Prisma Migrate" in `npx prisma migrate status`.
 
-## KI-6: Import puts posting text in the URL
+## KI-6: Import puts posting text in the URL — FIXED
 
 **Area:** `/opportunities/import`
 
-**Symptom:** The import form submits with `method="GET"` to `/opportunities/new`, so `sourceUrl` and `sourceText` become query-string parameters.
+**Symptom:** The import form submitted with `method="GET"` to `/opportunities/new`, so `sourceUrl` and `sourceText` became query-string parameters.
 
-**Evidence:** `app/opportunities/import/page.tsx`, line 36 sets `method="GET"`. The text fields are `sourceUrl` and `sourceText`.
+**Evidence:** `app/opportunities/import/page.tsx` set `method="GET"`. The text fields were `sourceUrl` and `sourceText`.
 
 **Impact:**
 
@@ -89,7 +95,9 @@ TypeError: Invalid option : option
 - Full URLs are kept in browser history and can appear in server and proxy access logs.
 - Pasted text may be private, so it should not travel in a URL.
 
-**Not verified:** the exact URL length at which submission fails, and how a given proxy logs the request.
+**Fix:** Replace the GET form with a POST Server Action, `startImportAction` in `lib/actions/import.ts`. It validates the URL and the text length, then returns the values in the action state. The review form renders in place with those values pre-filled. The posted text never enters the URL. `/opportunities/new` still accepts a `sourceUrl` query parameter for shareable links, but no longer reads `sourceText`.
+
+**Test coverage:** `tests/import-handoff.test.ts` checks valid and invalid input, the empty case, the length limit, and that the import page and form do not use `method="GET"`.
 
 ## KI-7: npm audit reports 4 high-severity findings
 
@@ -117,3 +125,4 @@ These areas were not verified for this document:
 - Timezone conversion across daylight-saving transitions.
 - Deleting an opportunity and saving edits, end to end in a browser.
 - Branch protection on `main` (not checked in GitHub settings).
+- The 404 status for a missing record was checked with a production build in a separate probe (see the previous change). The unit tests cover the proxy and `generateMetadata` logic. The edit route was not exercised on a running server.

@@ -12,7 +12,6 @@ export default async function NewOpportunityPage({
 }) {
   const params = await searchParams;
   const sourceUrl = typeof params.sourceUrl === "string" ? params.sourceUrl : "";
-  const sourceText = typeof params.sourceText === "string" ? params.sourceText : "";
 
   return (
     <div className="space-y-4">
@@ -37,10 +36,7 @@ export default async function NewOpportunityPage({
         action={createOpportunityAction}
         submitLabel="Create Opportunity"
         cancelHref="/opportunities"
-        initialValues={{
-          sourceUrl,
-          sourceText,
-        }}
+        initialValues={{ sourceUrl }}
       />
     </div>
   );

@@ -34,15 +34,15 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 | --- | --- |
 | `/` | Dashboard: total count, counts by status, deadlines closing within 7 days, the next five deadlines. |
 | `/opportunities` | Full list, sorted by deadline ascending with no-deadline items last. Filters by `category` and `status` through URL query parameters. Desktop table or card view; card layout on mobile. |
-| `/opportunities/new` | Create form. Accepts `sourceUrl` and `sourceText` query parameters to pre-fill fields. |
-| `/opportunities/import` | Paste a posting URL or raw text, then continue to the create form. Hands off to `/opportunities/new`; no automatic extraction yet. |
+| `/opportunities/new` | Create form. Accepts an optional `sourceUrl` query parameter to pre-fill the source URL. |
+| `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. No automatic extraction yet. |
 | `/opportunities/[id]` | Detail view with all fields, status selector, edit link, and two-step delete confirmation. |
 | `/opportunities/[id]/edit` | Edit form, pre-filled from the stored record. |
 | `/manifest.webmanifest` | Web App Manifest, so the app can be installed as a standalone app. |
 
 ### Typical flow
 
-1. Open `/opportunities/import`, paste a posting URL or its text, and continue.
+1. Open `/opportunities/import`, paste a posting URL or its text, and continue. The handoff uses a POST Server Action, so the pasted text stays out of the URL.
 2. Review and complete the pre-filled form at `/opportunities/new`, then save.
 3. Track progress from the dashboard or list by changing the status on the detail page or in the list.
 4. Watch the badges:

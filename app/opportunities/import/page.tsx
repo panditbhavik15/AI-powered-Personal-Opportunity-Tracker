@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import Link from "next/link";
-import { SubmitButton } from "@/components/submit-button";
+import { ImportForm } from "@/components/import-form";
 
 export default function ImportOpportunityPage() {
   return (
@@ -32,63 +32,7 @@ export default function ImportOpportunityPage() {
         to carry it directly into the manual review form.
       </div>
 
-      <form
-        method="GET"
-        action="/opportunities/new"
-        className="space-y-6 rounded-xl border border-base-200 bg-white p-6 dark:border-base-800 dark:bg-base-900"
-      >
-        <fieldset className="space-y-4">
-          <legend className="text-base font-semibold text-base-900 dark:text-base-100">
-            Source Details
-          </legend>
-          <p className="text-xs text-base-600 dark:text-base-300">
-            Fields marked with <span className="font-semibold text-red-600 dark:text-red-400">*</span>{" "}
-            are required in the final save step. Provide at least a URL or raw text below.
-          </p>
-
-          <div>
-            <label
-              htmlFor="import-sourceUrl"
-              className="mb-1.5 block text-sm font-medium text-base-800 dark:text-base-200"
-            >
-              Source URL
-            </label>
-            <input
-              id="import-sourceUrl"
-              name="sourceUrl"
-              type="url"
-              placeholder="https://example.com/careers/software-intern"
-              className="w-full rounded-md border border-base-300 bg-white px-3 py-2 text-sm text-base-900 placeholder:text-base-400 dark:border-base-700 dark:bg-base-950 dark:text-base-100"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="import-sourceText"
-              className="mb-1.5 block text-sm font-medium text-base-800 dark:text-base-200"
-            >
-              Raw Posting Text
-            </label>
-            <textarea
-              id="import-sourceText"
-              name="sourceText"
-              rows={6}
-              placeholder="Paste the job description, hackathon rules, deadline, or eligibility details..."
-              className="w-full rounded-md border border-base-300 bg-white px-3 py-2 text-sm text-base-900 placeholder:text-base-400 dark:border-base-700 dark:bg-base-950 dark:text-base-100"
-            />
-          </div>
-        </fieldset>
-
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-base-200 pt-4 dark:border-base-800">
-          <Link
-            href="/opportunities/new"
-            className="rounded-md border border-base-300 px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:text-base-100 dark:hover:bg-base-800"
-          >
-            Skip to blank form
-          </Link>
-          <SubmitButton label="Continue to review form" pendingLabel="Opening..." />
-        </div>
-      </form>
+      <ImportForm />
     </div>
   );
 }
