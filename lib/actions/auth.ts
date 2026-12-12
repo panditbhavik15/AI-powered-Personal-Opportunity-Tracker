@@ -30,6 +30,10 @@ export async function registerAction(
     return { error: "Database is not configured. Add DATABASE_URL to .env.", attempt };
   }
 
+  if (formData.get("consent") !== "on") {
+    return { error: "You must agree to the Terms of Service and Privacy Policy.", attempt };
+  }
+
   const parsed = credentialsSchema.safeParse({
     email: formData.get("email"),
     password: formData.get("password"),
@@ -112,6 +116,29 @@ export async function loginAction(
 }
 
 export async function logoutAction(): Promise<void> {
+  await clearSessionCookie();
+  redirect("/login");
+}
+
+export async function deleteAccountAction(): Promise<void> {
+  const { requireUserId } = await import("@/lib/auth");
+  let userId: string;
+  try {
+    userId = await requireUserId();
+  } catch {
+    redirect("/login");
+    return;
+  }
+
+  if (process.env.DATABASE_URL) {
+    try {
+      await db.opportunity.deleteMany({ where: { userId } });
+      await db.user.delete({ where: { id: userId } });
+    } catch {
+      // Fall through to clearing the session.
+    }
+  }
+
   await clearSessionCookie();
   redirect("/login");
 }

@@ -104,7 +104,12 @@ export default async function RootLayout({
         <footer className="border-t border-base-200 bg-white/80 dark:border-base-800 dark:bg-base-900/80">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-base-600 sm:px-6 dark:text-base-400">
             <span>OpportunityOS · © 2026 panditbhavik15</span>
-            <span>Licensed under Apache-2.0</span>
+            <span className="flex flex-wrap gap-3">
+              <Link href="/privacy" className="hover:underline">Privacy</Link>
+              <Link href="/terms" className="hover:underline">Terms</Link>
+              <Link href="/settings" className="hover:underline">Settings</Link>
+              <span>Licensed under Apache-2.0</span>
+            </span>
           </div>
         </footer>
       </body>

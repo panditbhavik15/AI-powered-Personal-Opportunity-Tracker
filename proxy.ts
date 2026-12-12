@@ -13,7 +13,7 @@ if (process.env.NODE_ENV !== "production") {
   globalForPrisma.prisma = prisma;
 }
 
-const PUBLIC_PATHS = ["/login", "/setup"];
+const PUBLIC_PATHS = ["/login", "/setup", "/privacy", "/terms"];
 const COOKIE_NAME = "opp_session";
 
 function isPublicPath(pathname: string): boolean {

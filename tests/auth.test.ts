@@ -87,12 +87,24 @@ describe("auth", () => {
     expect(await readSession()).toBeNull();
   });
 
+  it("registerAction requires consent", async () => {
+    mockUserCount.mockResolvedValue(0);
+    const { registerAction } = await import("@/lib/actions/auth");
+    const fd = new FormData();
+    fd.set("email", "new@x.com");
+    fd.set("password", "password123");
+    const result = await registerAction({ attempt: 0 }, fd);
+    expect(result.error).toContain("agree to the Terms");
+    expect(mockUserCreate).not.toHaveBeenCalled();
+  });
+
   it("registerAction closes registration after the first account", async () => {
     mockUserCount.mockResolvedValue(1);
     const { registerAction } = await import("@/lib/actions/auth");
     const fd = new FormData();
     fd.set("email", "new@x.com");
     fd.set("password", "password123");
+    fd.set("consent", "on");
     const result = await registerAction({ attempt: 0 }, fd);
     expect(result.error).toContain("Registration is closed");
     expect(mockUserCreate).not.toHaveBeenCalled();
@@ -105,6 +117,7 @@ describe("auth", () => {
     const fd = new FormData();
     fd.set("email", "new@x.com");
     fd.set("password", "password123");
+    fd.set("consent", "on");
     await expect(registerAction({ attempt: 0 }, fd)).rejects.toThrow("NEXT_REDIRECT:/");
     expect(mockUserCreate).toHaveBeenCalled();
     expect(cookieStore.get("opp_session")).toBeTruthy();

@@ -62,6 +62,29 @@ export function AuthForm({ mode, action }: AuthFormProps) {
           <p className="text-xs text-red-600">{state.fieldErrors.password}</p>
         )}
       </div>
+      {mode === "setup" && (
+        <div className="flex items-start gap-2 text-xs text-base-600 dark:text-base-300">
+          <input
+            id="consent"
+            name="consent"
+            type="checkbox"
+            required
+            className="mt-0.5"
+          />
+          <label htmlFor="consent">
+            I agree to the{" "}
+            <a href="/terms" className="text-accent-600 hover:underline" target="_blank">
+              Terms of Service
+            </a>{" "}
+            and{" "}
+            <a href="/privacy" className="text-accent-600 hover:underline" target="_blank">
+              Privacy Policy
+            </a>
+            .
+          </label>
+        </div>
+      )}
+
       {state.error && (
         <p className="text-sm text-red-600" role="alert">
           {state.error}

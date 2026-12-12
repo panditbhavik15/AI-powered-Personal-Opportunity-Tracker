@@ -25,9 +25,11 @@ OpportunityOS ("the app") is a self-hosted application. This policy describes wh
 - Your data stays until you delete it or the operator removes the database.
 - You can delete individual opportunities in the app. Account deletion is not yet available in the UI; contact the operator to remove your account.
 
-## Third parties
+## Third parties and data processors
 
 - The app does not include analytics, advertising, or tracking scripts.
+- **Database**: data is stored in a PostgreSQL database provided by the operator. If you use Supabase, Supabase stores your data under their terms.
+- **AI provider**: when the import feature is enabled, pasted URLs or text may be sent to an AI provider (such as OpenAI, Google Gemini, or Groq) to extract fields. That provider becomes a data processor for that content. Do not paste content you do not want shared with that provider.
 - Dependencies (Next.js, Prisma, and others) are open-source libraries; see THIRD_PARTY_NOTICES.md.
 
 ## Contact
