@@ -4,6 +4,8 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { MobileMenu } from "@/components/mobile-menu";
+import { readSession } from "@/lib/auth";
+import { logoutAction } from "@/lib/actions/auth";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -32,11 +34,12 @@ const NAV_LINKS = [
   { href: "/opportunities/new", label: "New" },
 ] as const;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const session = await readSession();
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col bg-base-50 text-base-900 dark:bg-base-950 dark:text-base-100">
@@ -80,6 +83,17 @@ export default function RootLayout({
             </nav>
 
             <MobileMenu links={NAV_LINKS} />
+
+            {session && (
+              <form action={logoutAction} className="hidden md:block">
+                <button
+                  type="submit"
+                  className="rounded-md px-3 py-1.5 text-sm font-medium text-base-700 hover:bg-base-100 hover:text-base-900 dark:text-base-200 dark:hover:bg-base-800 dark:hover:text-white"
+                >
+                  Sign out
+                </button>
+              </form>
+            )}
           </div>
         </header>
 
