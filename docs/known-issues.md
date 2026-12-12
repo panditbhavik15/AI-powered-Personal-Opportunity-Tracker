@@ -6,53 +6,44 @@ Each item below was checked against the code. Items marked **Reproduced** were a
 
 | ID | Area | Severity | Verification | Summary |
 | --- | --- | --- | --- | --- |
-| KI-1 | Dashboard, list | High | Reproduced | Pages error whenever any opportunity has a deadline. |
-| KI-2 | Detail page | High | Reproduced | Detail page errors for records that have a deadline. |
+| KI-1 | Dashboard, list | High | Fixed | Pages error whenever any opportunity has a deadline. |
+| KI-2 | Detail page | High | Fixed | Detail page errors for records that have a deadline. |
 | KI-3 | Security | High | Code review | No authentication or authorization. |
 | KI-4 | Routing | Medium | Reproduced | A missing opportunity ID returns HTTP 200. |
 | KI-5 | Database | Medium | Code review | No committed migrations. |
 | KI-6 | Security, privacy | Medium | Code review | Import puts posting text in the URL. |
 | KI-7 | Dependencies | Medium | Reproduced | `npm audit` reports 4 high-severity findings. |
 
-## KI-1: Dashboard and list error when a deadline is set
+## KI-1: Dashboard and list error when a deadline is set — FIXED
 
 **Area:** `/` and `/opportunities`
 
-**Symptom:** Both pages render an error page when at least one opportunity has a deadline. Opportunities without a deadline do not trigger it.
+**Symptom:** Both pages rendered an error page when at least one opportunity had a deadline. Opportunities without a deadline did not trigger it.
 
-**Evidence:** Requests returned HTTP 200 with a Next.js error digest in the body. The server log shows:
+**Evidence:** Requests returned HTTP 200 with a Next.js error digest in the body. The server log showed:
 
-```
+```text
 TypeError: Invalid option : option
     at new DateTimeFormat (<anonymous>)
 ```
 
-**Cause:** `formatDeadlineInTimezone` in `lib/deadline.ts` passes `dateStyle`, `timeStyle`, and `timeZoneName` to `Intl.DateTimeFormat` together. Those options cannot be combined, so the constructor throws. A standalone check confirms it:
+**Cause:** `formatDeadlineInTimezone` in `lib/deadline.ts` passed `dateStyle`, `timeStyle`, and `timeZoneName` to `Intl.DateTimeFormat` in one call. Those options cannot be combined, so the constructor threw.
 
-```js
-new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", dateStyle: "medium", timeStyle: "short", timeZoneName: "short" })
-// TypeError: Invalid option : option
-```
+**Fix:** The function now formats the date and time with `dateStyle` and `timeStyle` only. When `includeZoneName` is true, it reads the short time-zone label from a second `Intl.DateTimeFormat` with `timeZoneName: "short"` and appends it. The visible format does not change: `20 Dec 2026, 11:59 pm IST`. An invalid date now returns `No deadline` instead of throwing.
 
-The same options without `timeZoneName` construct without error.
+**Test coverage:** `tests/deadline.test.ts` now calls `formatDeadlineInTimezone` with the default options, with `includeZoneName = false`, with an invalid time zone, and with null and invalid dates.
 
-**Callers that use the default `includeZoneName = true`:**
+**Callers fixed:** `app/page.tsx` (closing-soon list and next-five list), `app/opportunities/page.tsx` (`deadlineFallback`), `app/opportunities/[id]/page.tsx` (`fallback`).
 
-- `app/page.tsx` (closing-soon list and next-five list)
-- `app/opportunities/page.tsx` (`deadlineFallback`)
-- `app/opportunities/[id]/page.tsx` (`fallback`, see KI-2)
-
-**Why tests did not catch it:** no test calls `formatDeadlineInTimezone` with its default options.
-
-## KI-2: Detail page errors for records with a deadline
+## KI-2: Detail page errors for records with a deadline — FIXED
 
 **Area:** `/opportunities/[id]`
 
-**Symptom:** The detail page for a record with a deadline renders the error page. The detail page for a record without a deadline renders normally.
-
-**Evidence:** Two seeded records with deadlines returned the error digest. A seeded record with no deadline returned HTTP 200 with no error markers. The server log shows the same `TypeError` as KI-1.
+**Symptom:** The detail page for a record with a deadline rendered the error page. The detail page for a record without a deadline rendered normally.
 
 **Cause:** Same as KI-1, through the `fallback` prop of `LocalizedDate`.
+
+**Fix:** Same change in `lib/deadline.ts`. No caller changed.
 
 ## KI-3: No authentication or authorization
 

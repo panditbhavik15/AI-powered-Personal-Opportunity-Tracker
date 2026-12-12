@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDeadlineInTimezone,
   getDaysRemaining,
   getDeadlineBadge,
   utcToZonedDateTimeLocal,
   zonedDateTimeLocalToUtc,
 } from "@/lib/deadline";
+
+const normalizeSpaces = (value: string): string => value.replace(/[\u202f\u00a0]/g, " ");
 
 describe("getDaysRemaining", () => {
   const now = new Date("2026-12-11T12:00:00.000Z");
@@ -64,6 +67,61 @@ describe("getDeadlineBadge", () => {
     expect(getDeadlineBadge(past, "OFFER", now)).toBeNull();
     expect(getDeadlineBadge(past, "REJECTED", now)).toBeNull();
     expect(getDeadlineBadge(past, "CLOSED", now)).toBeNull();
+  });
+});
+
+describe("formatDeadlineInTimezone", () => {
+  const deadline = new Date("2026-12-20T18:29:00.000Z");
+
+  // KI-1 / KI-2 regression: dateStyle + timeStyle + timeZoneName in one
+  // Intl.DateTimeFormat call throws "TypeError: Invalid option : option".
+  it("does not throw with the default includeZoneName option", () => {
+    expect(() => formatDeadlineInTimezone(deadline, "Asia/Kolkata")).not.toThrow();
+    expect(() =>
+      formatDeadlineInTimezone(deadline, "Asia/Kolkata", "en-IN", true),
+    ).not.toThrow();
+  });
+
+  it("formats the date, the time and a zone label by default", () => {
+    const formatted = formatDeadlineInTimezone(deadline, "Asia/Kolkata");
+    expect(formatted).toContain("20");
+    expect(formatted).toContain("Dec");
+    expect(formatted).toContain("2026");
+    expect(formatted).toMatch(/11:59/);
+    expect(formatted.length).toBeGreaterThan(
+      formatDeadlineInTimezone(deadline, "Asia/Kolkata", "en-IN", false).length,
+    );
+  });
+
+  it("omits the zone label when includeZoneName is false", () => {
+    expect(
+      normalizeSpaces(formatDeadlineInTimezone(deadline, "UTC", "en-US", false)),
+    ).toBe("Dec 20, 2026, 6:29 PM");
+  });
+
+  it("keeps the same date and time with and without the zone label", () => {
+    const withZone = normalizeSpaces(
+      formatDeadlineInTimezone(deadline, "UTC", "en-US", true),
+    );
+    const withoutZone = normalizeSpaces(
+      formatDeadlineInTimezone(deadline, "UTC", "en-US", false),
+    );
+    expect(withZone.startsWith(withoutZone)).toBe(true);
+    expect(withZone).not.toBe(withoutZone);
+  });
+
+  it("falls back to UTC when the time zone is not valid", () => {
+    expect(
+      normalizeSpaces(formatDeadlineInTimezone(deadline, "Not/AZone", "en-US", false)),
+    ).toBe(
+      normalizeSpaces(formatDeadlineInTimezone(deadline, "UTC", "en-US", false)),
+    );
+  });
+
+  it("returns No deadline for missing or invalid values", () => {
+    expect(formatDeadlineInTimezone(null, "UTC")).toBe("No deadline");
+    expect(formatDeadlineInTimezone(undefined, "UTC")).toBe("No deadline");
+    expect(formatDeadlineInTimezone(new Date("not-a-date"), "UTC")).toBe("No deadline");
   });
 });
 

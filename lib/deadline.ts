@@ -50,22 +50,57 @@ export function isValidTimeZone(timeZone: string): boolean {
   }
 }
 
+/**
+ * Returns the short time-zone label for `date` in `timeZone`
+ * (for example "IST" or "GMT+5:30"), or "" when no label is available.
+ *
+ * `timeZoneName` must be read on its own. It cannot be combined with
+ * `dateStyle` or `timeStyle` in the same `Intl.DateTimeFormat`.
+ */
+function getTimeZoneLabel(date: Date, timeZone: string, locale: string | undefined): string {
+  try {
+    const part = new Intl.DateTimeFormat(locale, {
+      timeZone,
+      timeZoneName: "short",
+    })
+      .formatToParts(date)
+      .find((entry) => entry.type === "timeZoneName");
+    return part?.value ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Formats a deadline in its stored time zone, for example
+ * "20 Dec 2026, 11:59 pm IST".
+ *
+ * `dateStyle`/`timeStyle` and `timeZoneName` are separate options here on
+ * purpose: `Intl.DateTimeFormat` throws `TypeError: Invalid option : option`
+ * when they are passed together, which broke KI-1 and KI-2.
+ */
 export function formatDeadlineInTimezone(
   deadline: Date | null | undefined,
   timeZone: string,
   locale: string | undefined = "en-IN",
   includeZoneName = true,
 ): string {
-  if (!deadline) {
+  if (!deadline || Number.isNaN(deadline.getTime())) {
     return "No deadline";
   }
   const safeTimeZone = isValidTimeZone(timeZone) ? timeZone : "UTC";
-  return new Intl.DateTimeFormat(locale, {
+  const formatted = new Intl.DateTimeFormat(locale, {
     timeZone: safeTimeZone,
     dateStyle: "medium",
     timeStyle: "short",
-    ...(includeZoneName ? { timeZoneName: "short" } : {}),
   }).format(deadline);
+
+  if (!includeZoneName) {
+    return formatted;
+  }
+
+  const zoneLabel = getTimeZoneLabel(deadline, safeTimeZone, locale);
+  return zoneLabel ? `${formatted} ${zoneLabel}` : formatted;
 }
 
 /**

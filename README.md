@@ -1,7 +1,7 @@
 # OpportunityOS
 
-![TypeScript](https://github.com/panditbhavik15/AI-powered-Personal/actions/workflows/typescript.yml/badge.svg)
-![Integration](https://github.com/panditbhavik15/AI-powered-Personal/actions/workflows/cross-language.yml/badge.svg)
+![TypeScript](https://github.com/panditbhavik15/AI-powered-Personal-Opportunity-Tracker/actions/workflows/typescript.yml/badge.svg)
+![Integration](https://github.com/panditbhavik15/AI-powered-Personal-Opportunity-Tracker/actions/workflows/cross-language.yml/badge.svg)
 
 OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma application backed by Supabase Postgres for students and fresh graduates to track internships, jobs, hackathons, and competitions.
 
@@ -12,6 +12,20 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - **Detail & Edit (`/opportunities/[id]`, `/opportunities/[id]/edit`)**: Two-column desktop detail view, locale-aware deadline formatting with explicit timezone display, inline status updates via Server Actions, inline two-step delete confirmation, and shared Zod-validated create/edit forms.
 - **Import Handoff (`/opportunities/import`)**: Pre-fills `sourceUrl` and `sourceText` into the review/create form at `/opportunities/new`.
 - **Accessibility & PWA**: Visible `focus-visible` outlines, semantic headings, system-preference dark mode, route `loading.tsx` / `error.tsx` / `not-found.tsx` boundaries, and a standalone Web App Manifest (`/manifest.webmanifest`).
+
+## AI Extraction Roadmap
+
+The repository description promises "paste a link, get structured deadlines, eligibility, and fit scores". Today only the import handoff exists: a pasted link and text go to the review form, and you fill the fields by hand.
+
+Planned steps, in order:
+
+1. **Fetch (`app/opportunities/import`)**: turn the GET handoff into a POST Server Action, so posting text does not travel in the URL (see KI-6). Reject non-HTTP(S) URLs with the existing `isSafeHttpUrl` check.
+2. **Extract**: send the page text to an LLM with a strict JSON schema (title, organization, category, deadline, deadlineTimezone, eligibility, requiredDocuments, stipendOrPrize, location, isRemote). Parse the answer with Zod, the same validators the manual form uses.
+3. **Review, never auto-save**: show the extracted fields in the existing form with a confidence marker per field. The user confirms before a row is written. A page that cannot be parsed returns a clear message, not a guessed record.
+4. **Fit score**: score the opportunity against an optional user profile (skills, graduation year, location, interests). Show the reasons, not only a number, and keep it out of any decision that hides deadlines.
+5. **Failure handling**: timeouts, rate limits, and non-HTML pages must fall back to the manual form. Extraction must never block the manual path.
+
+The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code is wired up yet.
 
 ## Tech Stack
 
@@ -61,14 +75,14 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - `npm run dev` — Start the Next.js development server
 - `npm run build` — Create a production build and run TypeScript checks
 - `npm run start` — Serve the production build
-- `npm test` — Run the Vitest unit and regression suites in `tests/` (six files, 25 tests)
+- `npm test` — Run the Vitest unit and regression suites in `tests/`
 
 ## Project Structure
 
 - `.github/workflows/` — GitHub Actions CI (`typescript.yml`, `cross-language.yml`)
 - `app/` — Next.js App Router pages, layouts, boundaries, and `manifest.ts`
 - `components/` — Shared UI and form components
-- `docs/` — [Git Strategy & Branch Protection](docs/git-strategy.md)
+- `docs/` — Product, architecture, data model, development, known issues, and AI pipeline notes
 - `lib/` — Prisma singleton (`db.ts`), deadline utilities (`deadline.ts`), Zod schemas (`validators/opportunity.ts`), and Server Actions (`actions/opportunity.ts`)
 - `prisma/` — `schema.prisma`
 - `public/icons/` — PWA 192×192 and 512×512 PNG icons
@@ -80,10 +94,11 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - [Architecture](docs/architecture.md) — stack, rendering model, data flow for writes, and error handling
 - [Data Model](docs/data-model.md) — the `Opportunity` table, validation rules, and timezone handling
 - [Development](docs/development.md) — setup, database options, scripts, tests, and CI
-- [Known Issues](docs/known-issues.md) — verified defects, including dashboard and detail-page errors and the lack of authentication
+- [AI Pipeline](docs/ai-pipeline.md) — planned link extraction and fit score, with no code wired up yet
+- [Known Issues](docs/known-issues.md) — verified defects, including the lack of authentication
 - [Git Strategy & Branch Protection](docs/git-strategy.md)
 
-> **Before using this build:** the dashboard, list, and detail pages fail for any record with a deadline. See [Known Issues](docs/known-issues.md), KI-1 and KI-2.
+> **Before you deploy:** there is no authentication or authorization yet. Anyone who can reach the server can read, change, and delete every record. See [Known Issues](docs/known-issues.md), KI-3.
 
 ## Community & Policies
 

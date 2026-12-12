@@ -47,18 +47,18 @@ There is no `lint` script and no ESLint dependency. Type checking is done with `
 
 ## Tests
 
-`npm test` runs six suites with 25 tests:
+`npm test` runs six suites with 31 tests:
 
 | Suite | Covers |
 | --- | --- |
-| `tests/deadline.test.ts` | Day counts, closing-soon and expired badges, timezone conversion helpers. |
+| `tests/deadline.test.ts` | Day counts, closing-soon and expired badges, deadline formatting with and without a zone label, timezone conversion helpers. |
 | `tests/opportunity-validator.test.ts` | Zod schema rules and form-input extraction. |
 | `tests/security.source-url-xss.test.ts` | Rejection of non-HTTP(S) URLs. |
 | `tests/actions.failure-paths.test.ts` | Server Action error paths. |
 | `tests/dashboard.error-handling.test.ts` | Dashboard error handling. |
 | `tests/a11y.heading-and-labels.test.ts` | Headings and form labels. |
 
-No test calls `formatDeadlineInTimezone` with its default options, which is why KI-1 is not caught by the suite.
+`tests/deadline.test.ts` calls `formatDeadlineInTimezone` with the default options, with `includeZoneName = false`, with an invalid time zone, and with null and invalid dates. This keeps the KI-1 and KI-2 regression covered.
 
 ## Continuous integration
 
@@ -89,3 +89,5 @@ npm run build
 ## Local verification notes
 
 For the defects in [Known Issues](known-issues.md), verification used a local PostgreSQL 16 database populated with `prisma db push` and the production server started with `npm run start`. Seed records covered a dated item, a dated item within seven days, a past-dated item, and an item with no deadline.
+
+KI-1 and KI-2 were fixed in `lib/deadline.ts` and are covered by unit tests. They were not re-checked on a running server with a live database in this change.
