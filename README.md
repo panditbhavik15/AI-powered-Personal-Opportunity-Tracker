@@ -61,7 +61,7 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - `npm run dev` — Start the Next.js development server
 - `npm run build` — Create a production build and run TypeScript checks
 - `npm run start` — Serve the production build
-- `npm test` — Run Vitest unit tests (`tests/deadline.test.ts`, `tests/opportunity-validator.test.ts`)
+- `npm test` — Run the Vitest unit and regression suites in `tests/` (six files, 25 tests)
 
 ## Project Structure
 
@@ -73,6 +73,17 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - `prisma/` — `schema.prisma`
 - `public/icons/` — PWA 192×192 and 512×512 PNG icons
 - `tests/` — Vitest unit and regression tests
+
+## Documentation
+
+- [Product Overview](docs/product-overview.md) — users, categories, statuses, pages, and deadline behavior
+- [Architecture](docs/architecture.md) — stack, rendering model, data flow for writes, and error handling
+- [Data Model](docs/data-model.md) — the `Opportunity` table, validation rules, and timezone handling
+- [Development](docs/development.md) — setup, database options, scripts, tests, and CI
+- [Known Issues](docs/known-issues.md) — verified defects, including dashboard and detail-page errors and the lack of authentication
+- [Git Strategy & Branch Protection](docs/git-strategy.md)
+
+> **Before using this build:** the dashboard, list, and detail pages fail for any record with a deadline. See [Known Issues](docs/known-issues.md), KI-1 and KI-2.
 
 ## Community & Policies
 
