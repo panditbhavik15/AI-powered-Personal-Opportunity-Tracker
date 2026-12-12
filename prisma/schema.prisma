@@ -24,8 +24,19 @@ enum OpportunityStatus {
   CLOSED
 }
 
+model User {
+  id           String         @id @default(cuid())
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  email        String         @unique
+  name         String?
+  passwordHash String
+  opportunities Opportunity[]
+}
+
 model Opportunity {
   id                String            @id @default(cuid())
+  userId            String
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
   title             String
@@ -42,7 +53,9 @@ model Opportunity {
   requiredDocuments String[]
   status            OpportunityStatus @default(DISCOVERED)
   notes             String?
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([deadline])
+  @@index([userId])
   @@index([category, status])
 }

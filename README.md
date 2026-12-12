@@ -11,6 +11,7 @@ OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma ap
 - **Opportunities List (`/opportunities`)**: Desktop table/card view toggle, mobile card layout, URL search-parameter filters (`category`, `status`), deadline ascending sort (nulls last), and `Closing soon` / `Expired` badges.
 - **Detail & Edit (`/opportunities/[id]`, `/opportunities/[id]/edit`)**: Two-column desktop detail view, locale-aware deadline formatting with explicit timezone display, inline status updates via Server Actions, inline two-step delete confirmation, and shared Zod-validated create/edit forms.
 - **Import Handoff (`/opportunities/import`)**: A POST Server Action validates a pasted URL or text and renders the review form in place, with the fields pre-filled. The pasted text never enters the URL.
+- **Authentication**: Email and password. The first visit to `/login` redirects to `/setup` to create the first (and only, self-registered) account. Every other route requires a session. Each user sees only their own opportunities.
 - **Accessibility & PWA**: Visible `focus-visible` outlines, semantic headings, system-preference dark mode, route `loading.tsx` / `error.tsx` / `not-found.tsx` boundaries, and a standalone Web App Manifest (`/manifest.webmanifest`).
 
 ## AI Extraction Roadmap

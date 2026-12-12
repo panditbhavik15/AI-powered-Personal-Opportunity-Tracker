@@ -16,6 +16,11 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+vi.mock("@/lib/auth", () => ({
+  readSession: vi.fn().mockResolvedValue({ userId: "test-user", email: "t@t.com" }),
+  requireUserId: vi.fn().mockResolvedValue("test-user"),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

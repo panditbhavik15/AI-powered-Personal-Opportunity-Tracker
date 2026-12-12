@@ -10,6 +10,8 @@ import { LocalizedDate } from "@/components/localized-date";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { StatusSelect } from "@/components/status-select";
 import { db } from "@/lib/db";
+import { readSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { formatDeadlineInTimezone, getDaysRemaining } from "@/lib/deadline";
 import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
 
@@ -25,8 +27,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const session = await readSession();
+  if (!session) {
+    notFound();
+  }
   const opportunity = await getOpportunity(id);
-  if (!opportunity) {
+  if (!opportunity || opportunity.userId !== session.userId) {
     notFound();
   }
   return {
@@ -56,9 +62,12 @@ export default async function OpportunityDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const opportunity = await getOpportunity(id);
-
-  if (!opportunity) {
+  const session = await readSession();
+  if (!session) {
+    redirect("/login");
+  }
+    const opportunity = await getOpportunity(id);
+  if (!opportunity || opportunity.userId !== session.userId) {
     notFound();
   }
 

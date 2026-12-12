@@ -11,8 +11,14 @@ vi.mock("@/lib/db", () => ({
       create: mockCreate,
       update: mockUpdate,
       delete: mockDelete,
+      findUnique: vi.fn().mockResolvedValue({ userId: "test-user" }),
     },
   },
+}));
+
+vi.mock("@/lib/auth", () => ({
+  requireUserId: vi.fn().mockResolvedValue("test-user"),
+  readSession: vi.fn().mockResolvedValue({ userId: "test-user", email: "t@t.com" }),
 }));
 
 vi.mock("next/cache", () => ({

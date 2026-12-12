@@ -9,6 +9,8 @@ import {
 } from "@/components/opportunities-view";
 import { OpportunityFilters } from "@/components/opportunity-filters";
 import { db } from "@/lib/db";
+import { readSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { formatDeadlineInTimezone } from "@/lib/deadline";
 import {
   opportunityFilterSchema,
@@ -39,10 +41,16 @@ export default async function OpportunitiesPage({
     ? parsedFilters.data.status
     : undefined;
 
+  const session = await readSession();
+  if (!session) {
+    redirect("/login");
+  }
+
   const isDbConfigured = Boolean(process.env.DATABASE_URL);
   const opportunities = isDbConfigured
     ? await db.opportunity.findMany({
         where: {
+          userId: session.userId,
           ...(activeCategory ? { category: activeCategory } : {}),
           ...(activeStatus ? { status: activeStatus } : {}),
         },

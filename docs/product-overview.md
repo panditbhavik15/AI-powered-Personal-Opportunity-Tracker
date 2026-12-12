@@ -32,7 +32,9 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Dashboard: total count, counts by status, deadlines closing within 7 days, the next five deadlines. |
+| `/` | Dashboard: total count, counts by status, deadlines closing within 7 days, the next five deadlines. Requires sign-in. |
+| `/login` | Sign-in page. Redirects to `/setup` when no account exists. |
+| `/setup` | One-time creation of the first account. Closes after that. |
 | `/opportunities` | Full list, sorted by deadline ascending with no-deadline items last. Filters by `category` and `status` through URL query parameters. Desktop table or card view; card layout on mobile. |
 | `/opportunities/new` | Create form. Accepts an optional `sourceUrl` query parameter to pre-fill the source URL. |
 | `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. No automatic extraction yet. |

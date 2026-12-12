@@ -5,6 +5,8 @@ import Link from "next/link";
 import { DbSetupBanner } from "@/components/db-setup-banner";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { db } from "@/lib/db";
+import { readSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import {
   formatDeadlineInTimezone,
   getDaysRemaining,
@@ -19,7 +21,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function fetchDashboardData(now: Date) {
+async function fetchDashboardData(now: Date, userId: string) {
   if (!process.env.DATABASE_URL) {
     return {
       isDbConfigured: false as const,
@@ -34,13 +36,14 @@ async function fetchDashboardData(now: Date) {
       db.opportunity.groupBy({
         by: ["status"],
         _count: { _all: true },
+        where: { userId },
       }),
       db.opportunity.findMany({
-        where: { deadline: { gte: now } },
+        where: { userId, deadline: { gte: now } },
         orderBy: [{ deadline: "asc" }, { createdAt: "desc" }],
         take: 25,
       }),
-      db.opportunity.count(),
+      db.opportunity.count({ where: { userId } }),
     ]);
     return {
       isDbConfigured: true as const,
@@ -55,9 +58,13 @@ async function fetchDashboardData(now: Date) {
 }
 
 export default async function DashboardPage() {
+  const session = await readSession();
+  if (!session) {
+    redirect("/login");
+  }
   const now = new Date();
   const { isDbConfigured, statusGroups, upcomingDeadlines, totalCount } =
-    await fetchDashboardData(now);
+    await fetchDashboardData(now, session.userId);
 
   const countsByStatus = new Map<OpportunityStatusValue, number>();
   for (const status of STATUS_VALUES) {

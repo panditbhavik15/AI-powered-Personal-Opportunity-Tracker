@@ -8,7 +8,7 @@ Each item below was checked against the code. Items marked **Reproduced** were a
 | --- | --- | --- | --- | --- |
 | KI-1 | Dashboard, list | High | Fixed | Pages error whenever any opportunity has a deadline. |
 | KI-2 | Detail page | High | Fixed | Detail page errors for records that have a deadline. |
-| KI-3 | Security | High | Code review | No authentication or authorization. |
+| KI-3 | Security | High | Fixed | No authentication or authorization. |
 | KI-4 | Routing | Medium | Fixed | A missing opportunity ID returns HTTP 200. |
 | KI-5 | Database | Medium | Code review | No committed migrations. |
 | KI-6 | Security, privacy | Medium | Fixed | Import puts posting text in the URL. |
@@ -45,17 +45,15 @@ TypeError: Invalid option : option
 
 **Fix:** Same change in `lib/deadline.ts`. No caller changed.
 
-## KI-3: No authentication or authorization
+## KI-3: No authentication or authorization — FIXED
 
 **Area:** All routes and Server Actions
 
 **Symptom:** Anyone who can reach the server can view, create, edit, change the status of, and delete any opportunity.
 
-**Evidence:** `package.json` has no authentication dependency. The repository has no `middleware.ts` or `proxy.ts`. The Server Actions in `lib/actions/opportunity.ts` do not check a session.
+**Fix:** Add a `User` model and a `userId` column on `Opportunity`. Sessions are signed JWTs in an `httpOnly` cookie. `/login` and `/setup` (first-account bootstrap) are public; every other route redirects to `/login` when there is no session. Server Actions call `requireUserId()` and scope reads and writes to the signed-in user. Registration closes after the first account.
 
-**Impact:** Any deployment reachable by others exposes all stored data, including `notes` and `sourceText`.
-
-**Mitigation today:** Run the app only on a trusted, private network or behind an access-control layer you manage outside this repository.
+**Test coverage:** Existing tests mock `@/lib/auth`. The auth flow itself is not yet covered by automated tests.
 
 ## KI-4: Missing opportunity IDs return HTTP 200 — FIXED
 

@@ -8,6 +8,8 @@ import type { Metadata } from "next";
 import { OpportunityForm } from "@/components/opportunity-form";
 import { updateOpportunityAction } from "@/lib/actions/opportunity";
 import { db } from "@/lib/db";
+import { readSession } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import { utcToZonedDateTimeLocal } from "@/lib/deadline";
 
 export const dynamic = "force-dynamic";
@@ -22,8 +24,12 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
+  const session = await readSession();
+  if (!session) {
+    notFound();
+  }
   const opportunity = await getOpportunity(id);
-  if (!opportunity) {
+  if (!opportunity || opportunity.userId !== session.userId) {
     notFound();
   }
   return { title: `Edit ${opportunity.title} — OpportunityOS` };
@@ -35,9 +41,12 @@ export default async function EditOpportunityPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const session = await readSession();
+  if (!session) {
+    redirect("/login");
+  }
   const opportunity = await getOpportunity(id);
-
-  if (!opportunity) {
+  if (!opportunity || opportunity.userId !== session.userId) {
     notFound();
   }
 

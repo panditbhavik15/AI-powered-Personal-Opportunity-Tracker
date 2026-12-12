@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { requireUserId, readSession } from "@/lib/auth";
 import {
   extractOpportunityFormInput,
   opportunityIdSchema,
@@ -125,11 +126,17 @@ export async function createOpportunityAction(
   prevState: OpportunityFormState,
   formData: FormData,
 ): Promise<OpportunityFormState> {
+  try {
+    await requireUserId();
+  } catch {
+    return { error: "Please sign in to continue.", values: snapshotFormValues(formData), attempt: (prevState.attempt ?? 0) + 1 };
+  }
   const result = await saveOpportunity(
     prevState,
     formData,
     async (data) => {
-      await db.opportunity.create({ data });
+      const userId = await requireUserId();
+      await db.opportunity.create({ data: { ...data, userId } });
     },
     "Failed to save opportunity. Check your database connection.",
   );
@@ -156,10 +163,21 @@ export async function updateOpportunityAction(
     };
   }
 
+  try {
+    await requireUserId();
+  } catch {
+    return { error: "Please sign in to continue.", values: snapshotFormValues(formData), attempt: (prevState.attempt ?? 0) + 1 };
+  }
+
   const result = await saveOpportunity(
     prevState,
     formData,
     async (data) => {
+      const userId = await requireUserId();
+      const existing = await db.opportunity.findUnique({ where: { id: parsedId.data }, select: { userId: true } });
+      if (!existing || existing.userId !== userId) {
+        throw new Error("NOT_FOUND");
+      }
       await db.opportunity.update({ where: { id: parsedId.data }, data });
     },
     "Failed to update opportunity.",
@@ -196,7 +214,18 @@ export async function updateOpportunityStatusAction(
     return { ok: false, error: "Database is not configured (missing DATABASE_URL)." };
   }
 
+  let userId: string;
   try {
+    userId = await requireUserId();
+  } catch {
+    return { ok: false, error: "Please sign in." };
+  }
+
+  try {
+    const existing = await db.opportunity.findUnique({ where: { id: parsedId.data }, select: { userId: true } });
+    if (!existing || existing.userId !== userId) {
+      return { ok: false, error: "Opportunity not found." };
+    }
     await db.opportunity.update({
       where: { id: parsedId.data },
       data: { status: parsedStatus.data.status },
@@ -222,7 +251,18 @@ export async function deleteOpportunityAction(
     return { ok: false, error: "Database is not configured (missing DATABASE_URL)." };
   }
 
+  let userId: string;
   try {
+    userId = await requireUserId();
+  } catch {
+    return { ok: false, error: "Please sign in." };
+  }
+
+  try {
+    const existing = await db.opportunity.findUnique({ where: { id: parsedId.data }, select: { userId: true } });
+    if (!existing || existing.userId !== userId) {
+      return { ok: false, error: "Opportunity not found." };
+    }
     await db.opportunity.delete({
       where: { id: parsedId.data },
     });
