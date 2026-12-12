@@ -10,7 +10,7 @@ Each item below was checked against the code. Items marked **Reproduced** were a
 | KI-2 | Detail page | High | Fixed | Detail page errors for records that have a deadline. |
 | KI-3 | Security | High | Fixed | No authentication or authorization. |
 | KI-4 | Routing | Medium | Fixed | A missing opportunity ID returns HTTP 200. |
-| KI-5 | Database | Medium | Code review | No committed migrations. |
+| KI-5 | Database | Medium | Fixed | No committed migrations. |
 | KI-6 | Security, privacy | Medium | Fixed | Import puts posting text in the URL. |
 | KI-7 | Dependencies | Medium | Reproduced | `npm audit` reports 4 high-severity findings. |
 
