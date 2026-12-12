@@ -85,7 +85,7 @@ export default async function RootLayout({
             <MobileMenu links={NAV_LINKS} />
 
             {session && (
-              <form action={logoutAction} className="hidden md:block">
+              <form action={logoutAction}>
                 <button
                   type="submit"
                   className="rounded-md px-3 py-1.5 text-sm font-medium text-base-700 hover:bg-base-100 hover:text-base-900 dark:text-base-200 dark:hover:bg-base-800 dark:hover:text-white"
