@@ -181,9 +181,9 @@ export default async function OpportunityDetailPage({
               <DetailRow
                 label="Required Documents"
                 value={
-                  opportunity.requiredDocuments.length > 0 ? (
+                  (opportunity.requiredDocuments as string[]).length > 0 ? (
                     <ul className="list-inside list-disc space-y-0.5">
-                      {opportunity.requiredDocuments.map((doc, idx) => (
+                      {(opportunity.requiredDocuments as string[]).map((doc, idx) => (
                         <li key={`${doc}-${idx}`}>{doc}</li>
                       ))}
                     </ul>

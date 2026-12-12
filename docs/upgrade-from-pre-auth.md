@@ -1,3 +1,10 @@
+# Upgrading from a pre-auth database
+
+If your database was created before authentication was added (the `Opportunity` table has no `userId` column), apply the SQL below with your MySQL client before running `prisma migrate deploy`. It creates the `User` table, backfills existing rows to a legacy account, and adds the foreign key.
+
+The legacy account uses an unknown password; delete it (and its opportunities) after upgrading if it is not needed.
+
+```sql
 -- Add authentication: User table and userId on Opportunity (MySQL).
 -- Written to be safe on databases that already contain Opportunity rows:
 -- the column is added as nullable, existing rows are assigned to a
@@ -49,5 +56,6 @@ ALTER TABLE `Opportunity`
   ADD CONSTRAINT `Opportunity_userId_fkey`
   FOREIGN KEY (`userId`) REFERENCES `User`(`id`)
   ON DELETE CASCADE ON UPDATE CASCADE;
-EOF
-echo "written"
+```
+
+For a fresh database, `prisma migrate deploy` applies the init migration and no manual step is needed.

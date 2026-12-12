@@ -25,12 +25,12 @@ enum OpportunityStatus {
 }
 
 model User {
-  id           String         @id @default(cuid())
-  createdAt    DateTime       @default(now())
-  updatedAt    DateTime       @updatedAt
-  email        String         @unique
-  name         String?
-  passwordHash String
+  id            String         @id @default(cuid())
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  email         String         @unique
+  name          String?
+  passwordHash  String
   opportunities Opportunity[]
 }
 
@@ -50,7 +50,7 @@ model Opportunity {
   isRemote          Boolean           @default(false)
   stipendOrPrize    String?           @db.Text
   eligibility       String?           @db.Text
-  requiredDocuments String[]
+  requiredDocuments Json              @default("[]")
   status            OpportunityStatus @default(DISCOVERED)
   notes             String?           @db.Text
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)

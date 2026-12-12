@@ -89,7 +89,7 @@ export default async function EditOpportunityPage({
           isRemote: opportunity.isRemote,
           stipendOrPrize: opportunity.stipendOrPrize ?? "",
           eligibility: opportunity.eligibility ?? "",
-          requiredDocuments: opportunity.requiredDocuments.join(", "),
+          requiredDocuments: (opportunity.requiredDocuments as string[]).join(", "),
           sourceUrl: opportunity.sourceUrl ?? "",
           sourceText: opportunity.sourceText ?? "",
           notes: opportunity.notes ?? "",
