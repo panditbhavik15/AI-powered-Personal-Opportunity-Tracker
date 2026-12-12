@@ -2,8 +2,9 @@
 -- Written to be safe on databases that already contain Opportunity rows:
 -- the column is added as nullable, existing rows are assigned to a
 -- "legacy-migrated-user" account, and only then is the column made
--- required. The legacy account uses the password
--- "change-me-on-first-login"; change or delete it after upgrading.
+-- required. The legacy account's password is a random value that is
+-- not stored anywhere, so no one can sign in as it. Delete the account
+-- (and its opportunities) after upgrading if it is not needed.
 
 -- CreateTable
 CREATE TABLE IF NOT EXISTS "User" (
@@ -34,7 +35,7 @@ BEGIN
       CURRENT_TIMESTAMP,
       'legacy@opportunityos.local',
       'Legacy (migrated)',
-      '$2b$12$2JC5nZ4IdUFk1swZgPN2MOHUnvApzeGSYpeR9yCxOYxEm/8bupjve'
+      '$2b$12$ZP.ugBuwFq89mXU/mROvbOe2KEuq1L/h2Kn7VqnWreo.N0XSJrx6u'
     )
     ON CONFLICT ("id") DO NOTHING;
 

@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockUserCount = vi.fn();
+const mockOpportunityDeleteMany = vi.fn();
 const mockUserFindUnique = vi.fn();
 const mockUserCreate = vi.fn();
+const mockUserDelete = vi.fn();
 
 vi.mock("@/lib/db", () => ({
   db: {
@@ -10,9 +12,11 @@ vi.mock("@/lib/db", () => ({
       count: mockUserCount,
       findUnique: mockUserFindUnique,
       create: mockUserCreate,
+      delete: mockUserDelete,
     },
     opportunity: {
       findUnique: vi.fn().mockResolvedValue(null),
+      deleteMany: mockOpportunityDeleteMany,
     },
   },
 }));
@@ -155,6 +159,19 @@ describe("auth", () => {
     fd.set("password", "right-password");
     await expect(loginAction({ attempt: 0 }, fd)).rejects.toThrow("NEXT_REDIRECT:/");
     expect(cookieStore.get("opp_session")).toBeTruthy();
+  });
+
+  it("deleteAccountAction removes data and redirects to /login", async () => {
+    const { createSessionToken, setSessionCookie } = await import("@/lib/auth");
+    const token = await createSessionToken({ userId: "u1", email: "a@x.com" });
+    await setSessionCookie(token);
+    mockOpportunityDeleteMany.mockResolvedValue({ count: 2 });
+    mockUserDelete.mockResolvedValue({ id: "u1" });
+    const { deleteAccountAction } = await import("@/lib/actions/auth");
+    await expect(deleteAccountAction()).rejects.toThrow("NEXT_REDIRECT:/login");
+    expect(mockOpportunityDeleteMany).toHaveBeenCalledWith({ where: { userId: "u1" } });
+    expect(mockUserDelete).toHaveBeenCalledWith({ where: { id: "u1" } });
+    expect(cookieStore.get("opp_session")).toBeUndefined();
   });
 
   it("logoutAction clears the cookie and redirects to /login", async () => {
