@@ -99,5 +99,3 @@ jobs:
 
       - name: Reproduce manual upgrade path and assert backfill
         run: bash scripts/test-upgrade-path.sh
-EOF
-echo done

@@ -62,5 +62,3 @@ jobs:
     steps:
       - name: Verify integration checks passed
         run: echo "All active language checks passed."
-EOF
-echo done
