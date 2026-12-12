@@ -107,3 +107,7 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 - [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security and Safety Policy](SECURITY.md)
 - [License (Apache-2.0)](LICENSE)
+- [Privacy Policy](PRIVACY.md)
+- [Terms of Service](TERMS.md)
+- [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+- [Contributor License Agreement](CLA.md)
