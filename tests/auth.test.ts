@@ -55,7 +55,7 @@ describe("auth", () => {
   beforeEach(() => {
     cookieStore.clear();
     vi.clearAllMocks();
-    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+    process.env.DATABASE_URL = "mysql://localhost:3306/test";
     process.env.AUTH_SECRET = AUTH_SECRET;
   });
 

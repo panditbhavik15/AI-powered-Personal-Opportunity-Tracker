@@ -57,7 +57,7 @@ describe("dashboard.error-handling", () => {
   });
 
   it("throws a safe database failure message when DATABASE_URL is set", async () => {
-    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+    process.env.DATABASE_URL = "mysql://localhost:3306/test";
     mockGroupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
 
     await expect(DashboardPage()).rejects.toThrow(
@@ -66,7 +66,7 @@ describe("dashboard.error-handling", () => {
   });
 
   it("renders the empty state when the database returns 0 opportunities", async () => {
-    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+    process.env.DATABASE_URL = "mysql://localhost:3306/test";
     mockGroupBy.mockResolvedValueOnce([]);
     mockFindMany.mockResolvedValueOnce([]);
     mockCount.mockResolvedValueOnce(0);

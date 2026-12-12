@@ -16,7 +16,7 @@ OpportunityOS ("the app") is a self-hosted application. This policy describes wh
 
 ## Storage and security
 
-- Data is stored in the PostgreSQL database configured by the operator (you, or whoever hosts the app).
+- Data is stored in the MySQL database configured by the operator (you, or whoever hosts the app).
 - Passwords are hashed with bcrypt before storage.
 - Sessions use signed, httpOnly cookies.
 
@@ -28,7 +28,7 @@ OpportunityOS ("the app") is a self-hosted application. This policy describes wh
 ## Third parties and data processors
 
 - The app does not include analytics, advertising, or tracking scripts.
-- **Database**: data is stored in a PostgreSQL database provided by the operator. If you use Supabase, Supabase stores your data under their terms.
+- **Database**: data is stored in a MySQL database provided by the operator.
 - **AI provider**: when the import feature is enabled, pasted URLs or text may be sent to an AI provider (such as OpenAI, Google Gemini, or Groq) to extract fields. That provider becomes a data processor for that content. Do not paste content you do not want shared with that provider.
 - Dependencies (Next.js, Prisma, and others) are open-source libraries; see THIRD_PARTY_NOTICES.md.
 

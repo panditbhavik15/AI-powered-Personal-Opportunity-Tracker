@@ -4,14 +4,14 @@
 
 - Node.js 20 (the version used in CI). Local verification for this document used Node.js v22.23.5.
 - npm (the repository has `package-lock.json`).
-- A PostgreSQL database. Supabase works, and so does a local PostgreSQL server.
+- A MySQL database. A local MySQL server or a hosted MySQL service works.
 
 ## Environment
 
 Copy `.env.example` to `.env` (gitignored) and set `DATABASE_URL`:
 
 ```env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DBNAME"
+DATABASE_URL="mysql://USER:PASSWORD@HOST:3306/DBNAME"
 ```
 
 Without `DATABASE_URL`, the app still starts. The dashboard and list show a setup banner, and writes return an error.

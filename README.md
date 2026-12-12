@@ -32,7 +32,7 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 
 - **Framework**: Next.js 16 (App Router) + React 19 + TypeScript
 - **Styling**: Tailwind CSS v4 (`tailwind.config.ts` theme tokens)
-- **Database & ORM**: Prisma 6 + PostgreSQL (Supabase)
+- **Database & ORM**: Prisma 6 + MySQL
 - **Validation**: Zod v4
 - **Testing**: Vitest
 

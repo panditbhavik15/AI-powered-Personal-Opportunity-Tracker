@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -43,16 +43,16 @@ model Opportunity {
   organization      String
   category          Category
   sourceUrl         String?           @unique
-  sourceText        String?
+  sourceText        String?           @db.Text
   deadline          DateTime?
   deadlineTimezone  String            @default("Asia/Kolkata")
   location          String?
   isRemote          Boolean           @default(false)
-  stipendOrPrize    String?
-  eligibility       String?
+  stipendOrPrize    String?           @db.Text
+  eligibility       String?           @db.Text
   requiredDocuments String[]
   status            OpportunityStatus @default(DISCOVERED)
-  notes             String?
+  notes             String?           @db.Text
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([deadline])

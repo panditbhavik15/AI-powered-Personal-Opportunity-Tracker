@@ -56,7 +56,7 @@ describe("actions.failure-paths", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.DATABASE_URL = "postgresql://localhost:5432/test";
+    process.env.DATABASE_URL = "mysql://localhost:3306/test";
   });
 
   afterEach(() => {

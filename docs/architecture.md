@@ -1,6 +1,6 @@
 # Architecture
 
-OpportunityOS is a single Next.js (App Router) application. Pages and server actions run on the server, query PostgreSQL through Prisma, and send only the UI state that client components need.
+OpportunityOS is a single Next.js (App Router) application. Pages and server actions run on the server, query MySQL through Prisma, and send only the UI state that client components need.
 
 ## Stack
 
@@ -10,7 +10,7 @@ OpportunityOS is a single Next.js (App Router) application. Pages and server act
 | UI | React | `react` ^19.3.1 |
 | Language | TypeScript | `typescript` ^7.0.2 |
 | Styling | Tailwind CSS v4 | `tailwindcss` ^4.3.5 |
-| Database | PostgreSQL (Supabase in the examples) | — |
+| Database | MySQL | — |
 | ORM | Prisma | `@prisma/client` ^6.19.3 |
 | Validation | Zod | `zod` ^4.6.7 |
 | Tests | Vitest | `vitest` ^5.1.2 |
