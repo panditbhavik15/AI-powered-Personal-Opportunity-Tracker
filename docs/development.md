@@ -4,7 +4,7 @@
 
 - Node.js 20 (the version used in CI). Local verification for this document used Node.js v22.23.5.
 - npm (the repository has `package-lock.json`).
-- A MySQL database. A local MySQL server or a hosted MySQL service works.
+- A MySQL 8.4 database. `docker compose up -d` starts one from `docker-compose.yml`; a local MySQL server or a hosted MySQL service also works.
 
 ## Environment
 
@@ -14,19 +14,25 @@ Copy `.env.example` to `.env` (gitignored) and set `DATABASE_URL`:
 DATABASE_URL="mysql://USER:PASSWORD@HOST:3306/DBNAME"
 ```
 
+The default `.env.example` values match the Docker database: `mysql://root:root@127.0.0.1:3306/opportunityos`.
+
 Without `DATABASE_URL`, the app still starts. The dashboard and list show a setup banner, and writes return an error.
 
 ## Database setup
 
-No migrations are committed (KI-5). Choose one:
+Migrations are committed in `prisma/migrations/`. Apply them:
 
 ```bash
-# Option A: create a migration history locally (first time)
-npx prisma migrate dev --name init
-
-# Option B: sync the schema directly, without migration history
-npx prisma db push
+npx prisma migrate deploy
 ```
+
+Create the demo account and three sample opportunities:
+
+```bash
+npm run db:seed
+```
+
+The seed script is `scripts/seed.mjs`. It is safe to run more than once.
 
 Generate the Prisma client after any schema change:
 
@@ -42,6 +48,9 @@ npx prisma generate
 | `npm run build` | Production build. Includes TypeScript checking and page prerendering. |
 | `npm run start` | Serves the production build. |
 | `npm test` | Runs `vitest run` once. |
+| `npm run db:up` | Starts the MySQL 8.4 container. |
+| `npm run db:down` | Stops the MySQL container. |
+| `npm run db:seed` | Runs `prisma db seed` (`scripts/seed.mjs`). |
 
 There is no `lint` script and no ESLint dependency. Type checking is done with `npx tsc --noEmit`.
 
@@ -90,6 +99,6 @@ npm run build
 
 ## Local verification notes
 
-For the defects in [Known Issues](known-issues.md), verification used a local PostgreSQL 16 database populated with `prisma db push` and the production server started with `npm run start`. Seed records covered a dated item, a dated item within seven days, a past-dated item, and an item with no deadline.
+For the defects in [Known Issues](known-issues.md), verification used a local database populated with `prisma db push` and the production server started with `npm run start`. Seed records covered a dated item, a dated item within seven days, a past-dated item, and an item with no deadline.
 
 KI-1 and KI-2 were fixed in `lib/deadline.ts` and are covered by unit tests. They were not re-checked on a running server with a live database in this change.

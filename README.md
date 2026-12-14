@@ -3,7 +3,7 @@
 ![TypeScript](https://github.com/panditbhavik15/AI-powered-Personal-Opportunity-Tracker/actions/workflows/typescript.yml/badge.svg)
 ![Integration](https://github.com/panditbhavik15/AI-powered-Personal-Opportunity-Tracker/actions/workflows/cross-language.yml/badge.svg)
 
-OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma application backed by Supabase Postgres for students and fresh graduates to track internships, jobs, hackathons, and competitions.
+OpportunityOS is a Next.js (App Router), TypeScript, Tailwind CSS, and Prisma application backed by MySQL for students and fresh graduates to track internships, jobs, hackathons, and competitions.
 
 ## Current Features
 
@@ -38,38 +38,61 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 
 ## Getting Started
 
+### Prerequisites
+
+- Node.js 20 (the version in `.nvmrc` and in CI). Run `nvm use` to switch.
+- npm.
+- Docker Desktop, or any MySQL 8.4 server of your own.
+
+### Quick start
+
 1. **Install dependencies**
 
    ```bash
    npm install
    ```
 
-2. **Configure environment variables**
+2. **Start MySQL**
 
-   Copy `.env.example` to `.env` and set your Supabase Postgres connection string:
+   ```bash
+   docker compose up -d
+   ```
+
+   This starts MySQL 8.4 on `127.0.0.1:3306` with the database `opportunityos`, the user `root` and the password `root`. Stop it with `docker compose down`.
+
+3. **Configure environment variables**
 
    ```bash
    cp .env.example .env
    ```
 
-   Edit `.env`:
-
-   ```env
-   DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@db.YOUR_PROJECT_REF.supabase.co:5432/postgres"
-   ```
-
-3. **Apply Prisma migrations**
+   The default values match the Docker database. Set `AUTH_SECRET` to a long random string:
 
    ```bash
-   npx prisma migrate dev --name init
-   npx prisma migrate status
+   openssl rand -base64 32
    ```
 
-4. **Run the development server**
+4. **Apply migrations**
+
+   ```bash
+   npx prisma migrate deploy
+   ```
+
+5. **Seed demo data (optional)**
+
+   ```bash
+   npm run db:seed
+   ```
+
+   This creates three sample opportunities for the account `demo@opportunityos.local` with the password `demo1234`. Skip this step if you want to create your own account at `/setup`. Registration closes after the first account exists.
+
+6. **Run the development server**
 
    ```bash
    npm run dev
    ```
+
+   Open [http://localhost:3000](http://localhost:3000) and sign in. To use another MySQL server, change `DATABASE_URL` in `.env`.
 
 ## Scripts
 
@@ -77,15 +100,22 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 - `npm run build` — Create a production build and run TypeScript checks
 - `npm run start` — Serve the production build
 - `npm test` — Run the Vitest unit and regression suites in `tests/`
+- `npm run db:up` — Start the MySQL 8.4 container in the background
+- `npm run db:down` — Stop the MySQL container
+- `npm run db:seed` — Create the demo account and three sample opportunities
+- `npm run test:upgrade` — Reproduce the manual upgrade path against a database
 
 ## Project Structure
 
 - `.github/workflows/` — GitHub Actions CI (`typescript.yml`, `cross-language.yml`)
+- `docker-compose.yml` — MySQL 8.4 for local development
+- `.nvmrc` — Node.js version for local development and CI
 - `app/` — Next.js App Router pages, layouts, boundaries, and `manifest.ts`
 - `components/` — Shared UI and form components
 - `docs/` — Product, architecture, data model, development, known issues, and AI pipeline notes
 - `lib/` — Prisma singleton (`db.ts`), deadline utilities (`deadline.ts`), Zod schemas (`validators/opportunity.ts`), and Server Actions (`actions/opportunity.ts`)
-- `prisma/` — `schema.prisma`
+- `prisma/` — `schema.prisma` and the committed migrations
+- `scripts/` — Seed script, pre-auth schema, and the upgrade-path test
 - `public/icons/` — PWA 192×192 and 512×512 PNG icons
 - `tests/` — Vitest unit and regression tests
 
@@ -99,7 +129,7 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 - [Known Issues](docs/known-issues.md) — verified defects, including the lack of authentication
 - [Git Strategy & Branch Protection](docs/git-strategy.md)
 
-> **Before you deploy:** there is no authentication or authorization yet. Anyone who can reach the server can read, change, and delete every record. See [Known Issues](docs/known-issues.md), KI-3.
+> **Before you deploy:** set a strong `AUTH_SECRET` and change the MySQL password. The demo seed data and the `root`/`root` credentials are for local use only. See [Known Issues](docs/known-issues.md) for the open items.
 
 ## Community & Policies
 

@@ -7,7 +7,13 @@
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
-    "test:upgrade": "bash scripts/test-upgrade-path.sh"
+    "test:upgrade": "bash scripts/test-upgrade-path.sh",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:seed": "prisma db seed"
+  },
+  "prisma": {
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
