@@ -81,7 +81,11 @@ There is no `lint` script and no ESLint dependency. Type checking is done with `
 4. `npm test`
 5. `npm run build`
 
-CI does not set `DATABASE_URL`. `cross-language.yml` also defines an `integration-gate` job that echoes a success message after the TypeScript job. Branch protection is described in [Git Strategy](git-strategy.md).
+Both workflows start a MySQL 8.4 service container, set `DATABASE_URL` to `mysql://root:root@127.0.0.1:3306/opportunityos`, and read the Node.js version from `.nvmrc`.
+
+A `seed-check` job in both workflows also runs `npx prisma migrate deploy`, `npm run db:seed` twice, and `node scripts/check-seed.mjs`. The check fails when the demo account, the three sample opportunities, or their deadlines are missing. This keeps the seed script and the README quick start correct.
+
+`cross-language.yml` also defines an `integration-gate` job. It waits for the `typescript` and `seed-check` jobs, then echoes a success message. Branch protection is described in [Git Strategy](git-strategy.md).
 
 ## Checks before opening a pull request
 
