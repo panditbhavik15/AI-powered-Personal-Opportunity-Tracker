@@ -24,4 +24,5 @@ Security fixes apply to the latest commit on the `main` branch.
 - **Safe External Links & Ingestion**:
   - External opportunity URLs rendered in the UI must use `rel="noopener noreferrer"` and validate `http`/`https` schemes.
   - Automated scrapers or ingestion workers (when enabled) must respect `robots.txt`, enforce rate limits, and use request timeouts.
+- **Sign-in Throttling**: `/login` counts failed attempts per email and per client IP. Five failures within 15 minutes lock that key for 15 minutes. The counters live in process memory, so a server restart clears them.
 - **Privacy & User Safety**: Do not store or expose personal credentials, private tokens, or unredacted PII in logs or error responses.

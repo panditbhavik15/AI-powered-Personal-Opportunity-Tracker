@@ -56,7 +56,7 @@ There is no `lint` script and no ESLint dependency. Type checking is done with `
 
 ## Tests
 
-`npm test` runs eight suites with 45 tests:
+`npm test` runs these suites:
 
 | Suite | Covers |
 | --- | --- |
@@ -68,6 +68,7 @@ There is no `lint` script and no ESLint dependency. Type checking is done with `
 | `tests/actions.failure-paths.test.ts` | Server Action error paths. |
 | `tests/dashboard.error-handling.test.ts` | Dashboard error handling. |
 | `tests/a11y.heading-and-labels.test.ts` | Headings and form labels. |
+| `tests/login-rate-limit.test.ts` | Login lockout after five failures, per email and per IP, and the reset after a success. |
 
 `tests/deadline.test.ts` calls `formatDeadlineInTimezone` with the default options, with `includeZoneName = false`, with an invalid time zone, and with null and invalid dates. This keeps the KI-1 and KI-2 regression covered.
 
