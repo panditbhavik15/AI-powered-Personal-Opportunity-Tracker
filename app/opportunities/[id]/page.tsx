@@ -14,6 +14,7 @@ import { readSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { formatDeadlineInTimezone, getDaysRemaining } from "@/lib/deadline";
 import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
+import { computeFitScore, profileFromRecord } from "@/lib/fit-score";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,14 @@ export default async function OpportunityDetailPage({
   const daysRemaining = opportunity.deadline
     ? getDaysRemaining(opportunity.deadline)
     : null;
+
+  const profile = await db.userProfile.findUnique({
+    where: { userId: session.userId },
+  });
+  const fit = computeFitScore(
+    profile ? profileFromRecord(profile) : null,
+    opportunity,
+  );
 
   return (
     <div className="space-y-6">
@@ -251,6 +260,54 @@ export default async function OpportunityDetailPage({
         </div>
 
         <aside className="space-y-4 lg:col-span-1">
+          <section
+            aria-labelledby="fit-score-heading"
+            className="space-y-3 rounded-xl border border-base-200 bg-white p-5 dark:border-base-800 dark:bg-base-900"
+          >
+            <h2
+              id="fit-score-heading"
+              className="text-base font-semibold text-base-900 dark:text-base-100"
+            >
+              Fit Score
+            </h2>
+            {fit ? (
+              <>
+                <p className="flex items-baseline gap-1">
+                  <span className="text-3xl font-semibold text-accent-700 dark:text-accent-300">
+                    {fit.score}
+                  </span>
+                  <span className="text-sm text-base-600 dark:text-base-300">
+                    / 100
+                  </span>
+                </p>
+                <ul className="list-disc space-y-1.5 pl-4 text-sm text-base-700 dark:text-base-300">
+                  {fit.reasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+                <p className="text-xs text-base-500 dark:text-base-400">
+                  Computed from your profile and the saved fields only.
+                </p>
+                <Link
+                  href="/profile"
+                  className="inline-block text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
+                >
+                  Edit profile
+                </Link>
+              </>
+            ) : (
+              <p className="text-sm text-base-600 dark:text-base-300">
+                Add your profile to see your fit score.{" "}
+                <Link
+                  href="/profile"
+                  className="font-medium text-accent-600 hover:underline dark:text-accent-400"
+                >
+                  Set up profile
+                </Link>
+              </p>
+            )}
+          </section>
+
           <section
             aria-labelledby="status-actions-heading"
             className="space-y-4 rounded-xl border border-base-200 bg-white p-5 dark:border-base-800 dark:bg-base-900"

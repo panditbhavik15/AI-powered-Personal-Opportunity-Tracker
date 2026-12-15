@@ -31,6 +31,7 @@ const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/opportunities", label: "Opportunities" },
   { href: "/opportunities/import", label: "Import" },
+  { href: "/profile", label: "Profile" },
   { href: "/opportunities/new", label: "New" },
 ] as const;
 
