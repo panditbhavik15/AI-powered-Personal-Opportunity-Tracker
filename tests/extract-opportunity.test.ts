@@ -44,6 +44,7 @@ describe("extractOpportunity", () => {
     const result = await extractOpportunity(PAGE_TEXT, {
       complete,
       log: (event) => logs.push(event),
+      env: { NODE_ENV: "test" },
     });
 
     expect(complete).toHaveBeenCalledTimes(1);
@@ -74,7 +75,7 @@ describe("extractOpportunity", () => {
 
   it("asks the provider with temperature 0 and a system and user prompt", async () => {
     const complete = vi.fn(async (_request: ProviderRequest) => response(JSON.stringify(validAnswer())));
-    await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     const request = complete.mock.calls[0][0];
     expect(request.temperature).toBe(0);
     expect(request.messages).toHaveLength(2);
@@ -86,7 +87,7 @@ describe("extractOpportunity", () => {
   it("caps the text sent to the model", async () => {
     const complete = vi.fn(async (request: ProviderRequest) => response(JSON.stringify(validAnswer())));
     const longText = "a".repeat(50_000);
-    await extractOpportunity(longText, { complete, log: () => undefined, textLimit: 100 });
+    await extractOpportunity(longText, { complete, log: () => undefined, textLimit: 100, env: { NODE_ENV: "test" } });
     const userPrompt = complete.mock.calls[0][0].messages[1].content;
     expect(userPrompt).not.toContain("a".repeat(101));
     expect(userPrompt.length).toBeLessThan(200);
@@ -96,7 +97,7 @@ describe("extractOpportunity", () => {
     const complete = vi.fn(async () =>
       response("```json\n" + JSON.stringify(validAnswer()) + "\n```"),
     );
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(result).toMatchObject({ ok: true, fields: { title: "Frontend Engineering Intern" } });
   });
 
@@ -106,7 +107,7 @@ describe("extractOpportunity", () => {
     answer.stipendOrPrize = field(null, null, "low");
     answer.requiredDocuments = field([], null, "low");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.eligibility).toBeNull();
     expect(result.fields.stipendOrPrize).toBeNull();
@@ -120,7 +121,7 @@ describe("extractOpportunity", () => {
     answer.location = field("Bengaluru, India", null);
     answer.isRemote = field(true, "  ");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.title).toBeNull();
     expect(result.fields.location).toBeNull();
@@ -133,7 +134,7 @@ describe("extractOpportunity", () => {
     const answer = validAnswer();
     answer.deadline = field("next Friday", "Apply next Friday");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.deadline).toBeNull();
     expect(result.droppedFields).toContain("deadline");
@@ -147,7 +148,7 @@ describe("extractOpportunity", () => {
     const answer = validAnswer();
     answer.deadline = field("2026-02-30", "Apply by 30 Feb 2026");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.deadline).toBe("2026-02-30");
     expect(result.droppedFields).not.toContain("deadline");
@@ -159,7 +160,7 @@ describe("extractOpportunity", () => {
     const answer = validAnswer();
     answer.deadline = field("2026-12-20 09:30", "20 Dec 2026, 9:30 am");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.deadline).toBeNull();
     expect(result.droppedFields).toContain("deadline");
@@ -169,7 +170,7 @@ describe("extractOpportunity", () => {
     const answer = validAnswer();
     answer.deadlineTimezone = field("Mars/Olympus", "somewhere");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.deadlineTimezone).toBe("Asia/Kolkata");
     expect(result.droppedFields).toContain("deadlineTimezone");
@@ -179,7 +180,7 @@ describe("extractOpportunity", () => {
     const answer = validAnswer();
     answer.deadlineTimezone = field(null, null, "low");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     if (!result.ok) return expect.fail("expected success");
     expect(result.fields.deadlineTimezone).toBe("Asia/Kolkata");
     expect(result.droppedFields).not.toContain("deadlineTimezone");
@@ -187,7 +188,7 @@ describe("extractOpportunity", () => {
 
   it("returns empty-text without calling the provider for blank text", async () => {
     const complete = vi.fn();
-    const result = await extractOpportunity("   \n  ", { complete, log: () => undefined });
+    const result = await extractOpportunity("   \n  ", { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(result).toMatchObject({ ok: false, reason: "empty-text", retried: false });
     expect(complete).not.toHaveBeenCalled();
   });
@@ -201,6 +202,7 @@ describe("extractOpportunity", () => {
     const result = await extractOpportunity(PAGE_TEXT, {
       complete,
       log: (event) => logs.push(event),
+      env: { NODE_ENV: "test" },
     });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ ok: true, fields: { title: "Frontend Engineering Intern" } });
@@ -216,6 +218,7 @@ describe("extractOpportunity", () => {
     const result = await extractOpportunity(PAGE_TEXT, {
       complete,
       log: (event) => logs.push(event),
+      env: { NODE_ENV: "test" },
     });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ ok: false, reason: "invalid-json", retried: true });
@@ -233,6 +236,7 @@ describe("extractOpportunity", () => {
     const result = await extractOpportunity(PAGE_TEXT, {
       complete,
       log: (event) => logs.push(event),
+      env: { NODE_ENV: "test" },
     });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ ok: true });
@@ -243,7 +247,7 @@ describe("extractOpportunity", () => {
     const bad = validAnswer();
     delete (bad as Record<string, unknown>).title;
     const complete = vi.fn(async () => response(JSON.stringify(bad)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(complete).toHaveBeenCalledTimes(2);
     expect(result).toMatchObject({ ok: false, reason: "schema-error", retried: true });
   });
@@ -256,6 +260,7 @@ describe("extractOpportunity", () => {
     const result = await extractOpportunity(PAGE_TEXT, {
       complete,
       log: (event) => logs.push(event),
+      env: { NODE_ENV: "test" },
     });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, reason: "timeout", retried: false });
@@ -266,7 +271,7 @@ describe("extractOpportunity", () => {
     const complete = vi.fn(async () => {
       throw new ProviderError("rate-limit", "Rate limit reached.", 429);
     });
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, reason: "rate-limit", retried: false });
   });
@@ -275,7 +280,7 @@ describe("extractOpportunity", () => {
     const complete = vi.fn(async () => {
       throw new ProviderError("config-error", "AI_PROVIDER_API_KEY is not set.");
     });
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({
       ok: false,
@@ -292,7 +297,7 @@ describe("extractOpportunity", () => {
     (bad.title as { value: unknown }).value = 123;
     (bad.requiredDocuments as { value: unknown }).value = "Resume";
     const complete = vi.fn(async () => response(JSON.stringify(bad)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(result).toMatchObject({ ok: false, reason: "schema-error", retried: true });
   });
 
@@ -300,7 +305,7 @@ describe("extractOpportunity", () => {
     const complete = vi.fn(async () => {
       throw new Error("unexpected");
     });
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
     expect(complete).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, reason: "network-error", retried: false });
   });

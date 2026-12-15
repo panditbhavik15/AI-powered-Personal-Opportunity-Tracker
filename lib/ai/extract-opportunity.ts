@@ -94,8 +94,8 @@ export interface ExtractOpportunityOptions {
   complete?: (request: ProviderRequest) => Promise<ProviderResponse>;
   /** Override the log sink. Defaults to one JSON line on console.info. */
   log?: (event: ExtractionLogEvent) => void;
-  /** Environment used for the model provider config. Defaults to process.env. */
-  env?: NodeJS.ProcessEnv;
+  /** Environment used for the model provider config. Required in the real pipeline; the action supplies it. */
+  env: NodeJS.ProcessEnv;
   textLimit?: number;
   now?: () => number;
 }
@@ -295,7 +295,7 @@ function stripCodeFence(content: string): string {
 
 export async function extractOpportunity(
   pageText: string,
-  options: ExtractOpportunityOptions = {},
+  options: ExtractOpportunityOptions,
 ): Promise<ExtractOpportunityResult> {
   const text = (pageText ?? "").trim();
   if (!text) {
@@ -305,7 +305,7 @@ export async function extractOpportunity(
   const complete =
     options.complete ??
     ((request: ProviderRequest) =>
-      callProvider(request, { env: options.env ?? process.env }));
+      callProvider(request, { env: options.env }));
   const log = options.log ?? defaultLog;
   const now = options.now ?? (() => Date.now());
   const limit = options.textLimit ?? MAX_MODEL_TEXT_CHARS;
