@@ -7,8 +7,10 @@ import { z } from "zod";
 import {
   AI_IMPORT_RATE_LIMIT,
   AI_IMPORT_RATE_WINDOW_MS,
+  AI_KEY_MISSING_NOTE,
   buildImportReview,
   isAiExtractionEnabled,
+  isAiKeyConfigured,
   type FieldReviewMap,
 } from "@/lib/ai/import-review";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -37,6 +39,8 @@ export interface ImportDraftState {
   duplicateUrl?: string;
   /** Short reason shown when AI extraction could not finish. */
   fallbackReason?: string;
+  /** Quiet notice shown when AI extraction is skipped, for example no API key. */
+  notice?: string;
   /** Per-field status and evidence quotes from the model. */
   review?: ImportReviewSummary;
 }
@@ -113,6 +117,11 @@ export async function startImportAction(
   // Feature flag off: keep the current manual handoff exactly as it was.
   if (!isAiExtractionEnabled()) {
     return { values: draft, attempt };
+  }
+
+  // No model key on the server: skip fetch and extraction, go to the manual form.
+  if (!isAiKeyConfigured()) {
+    return { values: draft, notice: AI_KEY_MISSING_NOTE, attempt };
   }
 
   try {

@@ -71,6 +71,14 @@ export function isAiExtractionEnabled(env: NodeJS.ProcessEnv = process.env): boo
   return (env.AI_EXTRACTION_ENABLED ?? "").trim().toLowerCase() === "true";
 }
 
+export const AI_KEY_MISSING_NOTE =
+  "AI extraction is off because GEMINI_API_KEY is not set. Fill in the manual form below.";
+
+/** True when the server has a Gemini API key for the extraction step. */
+export function isAiKeyConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return Boolean((env.GEMINI_API_KEY ?? "").trim());
+}
+
 const DROPPED_NOTE = "The model found a value, but no clear quote supports it. Check the page.";
 const LOW_CONFIDENCE_NOTE = "The quote is a weak match. Check this value.";
 const DATE_ONLY_NOTE = "The page gives a date but no time. The time is set to 23:59. Check it.";

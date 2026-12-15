@@ -37,9 +37,8 @@ vi.mock("@/lib/ai/extract-opportunity", () => ({
 }));
 
 const { startImportAction } = await import("@/lib/actions/import");
-const { buildImportReview, isAiExtractionEnabled } = await import(
-  "@/lib/ai/import-review"
-);
+const { buildImportReview, isAiExtractionEnabled, isAiKeyConfigured, AI_KEY_MISSING_NOTE } =
+  await import("@/lib/ai/import-review");
 const { resetRateLimit } = await import("@/lib/rate-limit");
 const { OpportunityForm } = await import("@/components/opportunity-form");
 const { default: ImportOpportunityPage } = await import(
@@ -121,6 +120,42 @@ describe("AI import feature flag", () => {
     ).toBe(true);
   });
 
+  it("checks the Gemini key setting", () => {
+    expect(isAiKeyConfigured({} as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(
+      isAiKeyConfigured({ GEMINI_API_KEY: "  " } as unknown as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      isAiKeyConfigured({ GEMINI_API_KEY: "key" } as unknown as NodeJS.ProcessEnv),
+    ).toBe(true);
+  });
+
+  it("skips AI and shows a quiet banner when GEMINI_API_KEY is missing", async () => {
+    vi.clearAllMocks();
+    process.env.AI_EXTRACTION_ENABLED = "true";
+    const previousKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const result = await startImportAction(
+        {},
+        draftForm({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" }),
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.notice).toBe(AI_KEY_MISSING_NOTE);
+      expect(result.notice).toContain("GEMINI_API_KEY");
+      expect(result.fallbackReason).toBeUndefined();
+      expect(result.review).toBeUndefined();
+      expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" });
+      expect(mockFetchPage).not.toHaveBeenCalled();
+      expect(mockExtractOpportunity).not.toHaveBeenCalled();
+      expect(mockFindFirst).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+    } finally {
+      if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previousKey;
+    }
+  });
+
   it("keeps the current manual handoff when the flag is off", async () => {
     delete process.env.AI_EXTRACTION_ENABLED;
     const result = await startImportAction(
@@ -153,6 +188,7 @@ describe("AI import with the flag on", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.AI_EXTRACTION_ENABLED = "true";
+    process.env.GEMINI_API_KEY = "test-key";
     resetRateLimit(`ai-import:${USER_ID}`);
     mockRequireUserId.mockResolvedValue(USER_ID);
     mockFindFirst.mockResolvedValue(null);

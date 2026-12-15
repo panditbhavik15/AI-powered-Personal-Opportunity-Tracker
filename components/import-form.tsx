@@ -81,6 +81,14 @@ export function ImportForm() {
         >
           Review the pre-filled fields below. Nothing is saved until you submit.
         </div>
+        {state.notice && (
+          <p
+            role="note"
+            className="rounded-md border border-base-200 bg-base-50 px-3 py-2 text-xs text-base-600 dark:border-base-800 dark:bg-base-950 dark:text-base-300"
+          >
+            {state.notice}
+          </p>
+        )}
         {state.fallbackReason && (
           <div
             role="alert"

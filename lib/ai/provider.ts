@@ -61,14 +61,19 @@ export interface CallProviderOptions {
 
 export const PROVIDER_TIMEOUT_MS = 20000;
 export const DEFAULT_PROVIDER_BASE_URL = "https://api.openai.com/v1";
+/** Gemini endpoint that speaks the OpenAI chat completions format. */
+export const GEMINI_COMPATIBLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
 
 export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig {
-  const apiKey = env.AI_PROVIDER_API_KEY?.trim();
+  const genericKey = env.AI_PROVIDER_API_KEY?.trim();
+  const geminiKey = env.GEMINI_API_KEY?.trim();
+  const apiKey = genericKey || geminiKey;
   const model = env.AI_MODEL?.trim();
-  const baseUrl = (env.AI_PROVIDER_BASE_URL?.trim() || DEFAULT_PROVIDER_BASE_URL).replace(/\/+$/, "");
+  const defaultBaseUrl = geminiKey && !genericKey ? GEMINI_COMPATIBLE_BASE_URL : DEFAULT_PROVIDER_BASE_URL;
+  const baseUrl = (env.AI_PROVIDER_BASE_URL?.trim() || defaultBaseUrl).replace(/\/+$/, "");
 
   if (!apiKey) {
-    throw new ProviderError("config-error", "AI_PROVIDER_API_KEY is not set.");
+    throw new ProviderError("config-error", "AI_PROVIDER_API_KEY or GEMINI_API_KEY is not set.");
   }
   if (!model) {
     throw new ProviderError("config-error", "AI_MODEL is not set.");

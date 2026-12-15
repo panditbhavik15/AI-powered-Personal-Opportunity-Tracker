@@ -50,6 +50,15 @@ describe("readProviderConfig", () => {
     expect(config.baseUrl).toBe("https://api.openai.com/v1");
   });
 
+  it("uses GEMINI_API_KEY and the Gemini compatible endpoint when only that key is set", () => {
+    const config = readProviderConfig({
+      GEMINI_API_KEY: "gem-key",
+      AI_MODEL: "gemini-2.0-flash",
+    } as unknown as NodeJS.ProcessEnv);
+    expect(config.apiKey).toBe("gem-key");
+    expect(config.baseUrl).toBe("https://generativelanguage.googleapis.com/v1beta/openai");
+  });
+
   it("throws a config error when the key is missing", () => {
     try {
       readProviderConfig({ AI_MODEL: "m" } as unknown as NodeJS.ProcessEnv);
