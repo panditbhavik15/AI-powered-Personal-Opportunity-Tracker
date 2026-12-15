@@ -10,6 +10,10 @@ import type {
   OpportunityFormState,
   OpportunityFormValues,
 } from "@/lib/actions/opportunity";
+import type {
+  FieldReviewInfo,
+  FieldReviewMap,
+} from "@/lib/ai/import-review";
 import {
   CATEGORY_LABELS,
   CATEGORY_VALUES,
@@ -25,6 +29,8 @@ interface OpportunityFormProps {
   initialValues?: Partial<OpportunityFormValues>;
   submitLabel: string;
   cancelHref: string;
+  /** Per-field extraction markers shown on the import review screen. */
+  fieldReviews?: FieldReviewMap;
 }
 
 const INPUT_CLASS =
@@ -65,11 +71,50 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
+const REVIEW_LABEL: Record<FieldReviewInfo["status"], string> = {
+  extracted: "Extracted",
+  empty: "No value found",
+  "needs check": "Needs check",
+};
+
+const REVIEW_TONE: Record<FieldReviewInfo["status"], string> = {
+  extracted:
+    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+  empty:
+    "border-base-200 bg-base-50 text-base-600 dark:border-base-700 dark:bg-base-900 dark:text-base-300",
+  "needs check":
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
+};
+
+function FieldReviewNote({ review }: { review?: FieldReviewInfo }) {
+  if (!review) {
+    return null;
+  }
+  return (
+    <div className="mt-1.5 space-y-1 text-xs">
+      <span
+        className={`inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${REVIEW_TONE[review.status]}`}
+      >
+        {REVIEW_LABEL[review.status]}
+      </span>
+      {review.evidence && (
+        <p className="text-base-600 dark:text-base-300">
+          Quote: <span className="italic">&ldquo;{review.evidence}&rdquo;</span>
+        </p>
+      )}
+      {review.note && (
+        <p className="text-amber-700 dark:text-amber-300">{review.note}</p>
+      )}
+    </div>
+  );
+}
+
 export function OpportunityForm({
   action,
   initialValues,
   submitLabel,
   cancelHref,
+  fieldReviews,
 }: OpportunityFormProps) {
   const [state, formAction] = useActionState(action, {});
   const values: Partial<OpportunityFormValues> = state.values ?? initialValues ?? {};
@@ -118,6 +163,7 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="title-error" message={fieldErrors.title} />
+            <FieldReviewNote review={fieldReviews?.title} />
           </div>
 
           <div>
@@ -138,6 +184,7 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="organization-error" message={fieldErrors.organization} />
+            <FieldReviewNote review={fieldReviews?.organization} />
           </div>
         </div>
 
@@ -162,6 +209,7 @@ export function OpportunityForm({
               ))}
             </select>
             <FieldError id="category-error" message={fieldErrors.category} />
+            <FieldReviewNote review={fieldReviews?.category} />
           </div>
 
           <div>
@@ -204,6 +252,7 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="deadline-error" message={fieldErrors.deadline} />
+            <FieldReviewNote review={fieldReviews?.deadline} />
           </div>
 
           <div>
@@ -224,6 +273,7 @@ export function OpportunityForm({
               id="deadlineTimezone-error"
               message={fieldErrors.deadlineTimezone}
             />
+            <FieldReviewNote review={fieldReviews?.deadlineTimezone} />
           </div>
         </div>
 
@@ -241,22 +291,26 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="location-error" message={fieldErrors.location} />
+            <FieldReviewNote review={fieldReviews?.location} />
           </div>
 
-          <div className="flex items-end pb-2">
-            <label
-              htmlFor="isRemote"
-              className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-base-800 dark:text-base-200"
-            >
-              <input
-                id="isRemote"
-                name="isRemote"
-                type="checkbox"
-                defaultChecked={values.isRemote ?? false}
-                className="h-4 w-4 rounded border-base-300 text-accent-600 dark:border-base-700"
-              />
-              Remote friendly
-            </label>
+          <div className="pb-2">
+            <div className="flex items-end">
+              <label
+                htmlFor="isRemote"
+                className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-base-800 dark:text-base-200"
+              >
+                <input
+                  id="isRemote"
+                  name="isRemote"
+                  type="checkbox"
+                  defaultChecked={values.isRemote ?? false}
+                  className="h-4 w-4 rounded border-base-300 text-accent-600 dark:border-base-700"
+                />
+                Remote friendly
+              </label>
+            </div>
+            <FieldReviewNote review={fieldReviews?.isRemote} />
           </div>
         </div>
       </fieldset>
@@ -283,6 +337,7 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="stipendOrPrize-error" message={fieldErrors.stipendOrPrize} />
+            <FieldReviewNote review={fieldReviews?.stipendOrPrize} />
           </div>
 
           <div>
@@ -298,6 +353,7 @@ export function OpportunityForm({
               className={INPUT_CLASS}
             />
             <FieldError id="eligibility-error" message={fieldErrors.eligibility} />
+            <FieldReviewNote review={fieldReviews?.eligibility} />
           </div>
         </div>
 
@@ -319,6 +375,7 @@ export function OpportunityForm({
             id="requiredDocuments-error"
             message={fieldErrors.requiredDocuments}
           />
+          <FieldReviewNote review={fieldReviews?.requiredDocuments} />
         </div>
       </fieldset>
 

@@ -13,15 +13,14 @@ import {
   type ImportDraftState,
   type ImportDraftValues,
 } from "@/lib/actions/import";
+import { AI_PRIVACY_NOTE, type FieldReviewMap } from "@/lib/ai/import-review";
 
 function ImportDraftForm({
   values,
-  error,
-  fieldErrors,
+  fieldReviews,
 }: {
   values: ImportDraftValues;
-  error?: string;
-  fieldErrors?: Record<string, string>;
+  fieldReviews?: FieldReviewMap;
 }) {
   return (
     <OpportunityForm
@@ -29,12 +28,38 @@ function ImportDraftForm({
       submitLabel="Create Opportunity"
       cancelHref="/opportunities/import"
       initialValues={values}
+      fieldReviews={fieldReviews}
     />
   );
 }
 
 export function ImportForm() {
   const [state, formAction] = useActionState(startImportAction, {});
+
+  if (state.duplicateId) {
+    return (
+      <div
+        role="status"
+        className="space-y-3 rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-100"
+      >
+        <p>This link is already in your tracker.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href={`/opportunities/${state.duplicateId}`}
+            className="font-medium text-accent-700 underline hover:no-underline dark:text-accent-300"
+          >
+            Open the existing opportunity
+          </Link>
+          <Link
+            href="/opportunities/import"
+            className="font-medium text-accent-700 underline hover:no-underline dark:text-accent-300"
+          >
+            Start over
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (state.values && !state.error) {
     return (
@@ -45,10 +70,30 @@ export function ImportForm() {
         >
           Review the pre-filled fields below. Nothing is saved until you submit.
         </div>
+        {state.fallbackReason && (
+          <div
+            role="alert"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-100"
+          >
+            AI extraction did not finish: {state.fallbackReason} Fill in the manual form
+            instead.
+          </div>
+        )}
+        {state.review && (
+          <div className="space-y-1 text-xs text-base-600 dark:text-base-300">
+            <p>
+              Filled by <span className="font-medium">{state.review.modelName}</span>.{" "}
+              {AI_PRIVACY_NOTE}
+            </p>
+            <p>
+              Each field shows a status: Extracted, No value found, or Needs check. Check
+              every quote against the source before you save.
+            </p>
+          </div>
+        )}
         <ImportDraftForm
           values={state.values}
-          error={state.error}
-          fieldErrors={state.fieldErrors}
+          fieldReviews={state.review?.fields}
         />
         <p className="text-xs text-base-600 dark:text-base-300">
           <Link

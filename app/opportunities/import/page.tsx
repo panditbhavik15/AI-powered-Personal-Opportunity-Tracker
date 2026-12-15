@@ -3,8 +3,10 @@
 
 import Link from "next/link";
 import { ImportForm } from "@/components/import-form";
+import { AI_PRIVACY_NOTE, isAiExtractionEnabled } from "@/lib/ai/import-review";
 
 export default function ImportOpportunityPage() {
+  const aiEnabled = isAiExtractionEnabled();
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -24,13 +26,23 @@ export default function ImportOpportunityPage() {
         </Link>
       </div>
 
-      <div
-        role="note"
-        className="rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-100"
-      >
-        AI extraction is not enabled yet in this build. Paste your link or posting text below
-        to carry it directly into the manual review form.
-      </div>
+      {aiEnabled ? (
+        <div
+          role="note"
+          className="rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-100"
+        >
+          AI extraction is enabled. {AI_PRIVACY_NOTE} You must review and submit the form
+          before anything is saved.
+        </div>
+      ) : (
+        <div
+          role="note"
+          className="rounded-lg border border-accent-200 bg-accent-50 px-4 py-3 text-sm text-accent-900 dark:border-accent-800 dark:bg-accent-900/30 dark:text-accent-100"
+        >
+          AI extraction is not enabled yet in this build. Paste your link or posting text
+          below to carry it directly into the manual review form.
+        </div>
+      )}
 
       <ImportForm />
     </div>
