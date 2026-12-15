@@ -128,6 +128,8 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 - [AI Pipeline](docs/ai-pipeline.md) — planned link extraction and fit score, with no code wired up yet
 - [Known Issues](docs/known-issues.md) — verified defects, including the lack of authentication
 - [Git Strategy & Branch Protection](docs/git-strategy.md)
+- [Build Roadmap](docs/BUILD-ROADMAP.md) — full phased plan from hardening to AI extraction and fit score
+- [Build Prompt](docs/BUILD-PROMPT.md) — ready-to-use prompts for an AI coding agent, one per phase
 
 > **Before you deploy:** set a strong `AUTH_SECRET` and change the MySQL password. The demo seed data and the `root`/`root` credentials are for local use only. See [Known Issues](docs/known-issues.md) for the open items.
 
