@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { extractOpportunity, type ExtractionLogEvent } from "@/lib/ai/extract-opportunity";
+import {
+  extractOpportunity,
+  extractedOpportunitySchema,
+  passesOpportunitySchema,
+  type ExtractionLogEvent,
+} from "@/lib/ai/extract-opportunity";
 import { ProviderError, type ProviderRequest, type ProviderResponse } from "@/lib/ai/provider";
 
 function field(value: unknown, evidence: string | null = "quote", confidence = "high") {
@@ -274,6 +279,85 @@ describe("extractOpportunity", () => {
       message: "AI_PROVIDER_API_KEY is not set.",
       retried: false,
     });
+  });
+
+  it("returns a confidence level for every field", async () => {
+    const answer = validAnswer();
+    answer.title = field("Frontend Engineering Intern", "Frontend Engineering Intern", "high");
+    answer.eligibility = field("Final-year students", "Final-year students", "low");
+    answer.location = field("Bengaluru, India", "Bengaluru", "medium");
+    const complete = vi.fn(async () => response(JSON.stringify(answer)));
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    if (!result.ok) return expect.fail("expected success");
+    expect(result.confidence).toEqual({
+      title: "high",
+      organization: "high",
+      category: "high",
+      deadline: "high",
+      deadlineTimezone: "high",
+      eligibility: "low",
+      requiredDocuments: "high",
+      stipendOrPrize: "high",
+      location: "medium",
+      isRemote: "high",
+    });
+  });
+
+  it("validates extracted fields with the shared opportunity schema", () => {
+    const result = passesOpportunitySchema({
+      title: "Frontend Intern",
+      organization: "Acme",
+      category: "INTERNSHIP",
+      deadline: "2026-12-20",
+      deadlineTimezone: "Asia/Kolkata",
+      eligibility: null,
+      requiredDocuments: ["Resume"],
+      stipendOrPrize: null,
+      location: "Bengaluru",
+      isRemote: false,
+    });
+    expect(result).toBe(true);
+
+    expect(
+      passesOpportunitySchema({
+        title: "Frontend Intern",
+        organization: "Acme",
+        category: "SCHOLARSHIP" as never,
+        deadline: null,
+        deadlineTimezone: "Asia/Kolkata",
+        eligibility: null,
+        requiredDocuments: [],
+        stipendOrPrize: null,
+        location: null,
+        isRemote: null,
+      }),
+    ).toBe(false);
+
+    expect(
+      passesOpportunitySchema({
+        title: "Frontend Intern",
+        organization: "Acme",
+        category: "INTERNSHIP",
+        deadline: "next Friday",
+        deadlineTimezone: "Asia/Kolkata",
+        eligibility: null,
+        requiredDocuments: [],
+        stipendOrPrize: null,
+        location: null,
+        isRemote: null,
+      }),
+    ).toBe(false);
+
+    expect(extractedOpportunitySchema.safeParse({ title: "Intern" }).success).toBe(true);
+  });
+
+  it("never crashes on a malformed answer with wrong field types", async () => {
+    const bad = validAnswer();
+    (bad.title as { value: unknown }).value = 123;
+    (bad.requiredDocuments as { value: unknown }).value = "Resume";
+    const complete = vi.fn(async () => response(JSON.stringify(bad)));
+    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
+    expect(result).toMatchObject({ ok: false, reason: "schema-error", retried: true });
   });
 
   it("treats a non-ProviderError throw as a network error", async () => {

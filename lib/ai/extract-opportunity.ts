@@ -5,8 +5,11 @@
 // Pure server code: no database writes and no UI work. Any failure returns a
 // typed result so the caller can fall back to the manual form.
 
-import { isValidTimeZone } from "@/lib/deadline";
-import type { CategoryValue } from "@/lib/validators/opportunity";
+import { isValidTimeZone, zonedDateTimeLocalToUtc } from "@/lib/deadline";
+import {
+  opportunitySchema,
+  type CategoryValue,
+} from "@/lib/validators/opportunity";
 import { extractionAnswerSchema, type Confidence, type ExtractionAnswer } from "./extraction-schema";
 import {
   callProvider,
@@ -62,6 +65,8 @@ export interface ExtractSuccess {
   ok: true;
   fields: ExtractedFields;
   evidence: Partial<Record<ExtractionField, FieldEvidence>>;
+  /** Confidence level per field, taken from the model answer. */
+  confidence: Record<ExtractionField, Confidence>;
   droppedFields: ExtractionField[];
   model: string;
   usage?: ProviderUsage;
@@ -104,7 +109,7 @@ Rules:
 - evidence is a short quote copied from the page text that supports the value. If no quote supports the value, set value to null and evidence to null.
 - Never guess. If a field is missing or unclear, use null.
 - category must be one of INTERNSHIP, JOB, HACKATHON, COMPETITION.
-- deadline is the local wall-clock time written on the page, for example "2026-12-20T23:59" or "2026-12-20". Do not convert it to UTC. If no clear date is on the page, use null.
+- deadline is the local wall-clock time written on the page in ISO 8601 form, for example "2026-12-20T23:59" or "2026-12-20". Do not convert it to UTC. If no clear date is on the page, use null.
 - deadlineTimezone is the IANA time zone named on the page or implied by the event location, for example "Asia/Kolkata" or "UTC". Use "Asia/Kolkata" when the page gives no hint.
 - requiredDocuments is an array of strings. Use [] when the page lists none.
 - isRemote is true or false when the page says so, else null.
@@ -292,10 +297,51 @@ function buildResult(answer: ExtractionAnswer, model: string, usage?: ProviderUs
       isRemote,
     },
     evidence,
+    confidence: {
+      title: answer.title.confidence,
+      organization: answer.organization.confidence,
+      category: answer.category.confidence,
+      deadline: answer.deadline.confidence,
+      deadlineTimezone: answer.deadlineTimezone.confidence,
+      eligibility: answer.eligibility.confidence,
+      requiredDocuments: answer.requiredDocuments.confidence,
+      stipendOrPrize: answer.stipendOrPrize.confidence,
+      location: answer.location.confidence,
+      isRemote: answer.isRemote.confidence,
+    },
     droppedFields,
     model,
     ...(usage ? { usage } : {}),
   };
+}
+
+// Same rules as the manual form, but every field is optional because the model
+// may return only some fields. Malformed answers fail here and never reach the form.
+export const extractedOpportunitySchema = opportunitySchema.partial();
+
+/**
+ * Validates extracted fields against the shared opportunity Zod schema.
+ * Returns false when a value breaks the schema rules (for example a bad
+ * category or a deadline that cannot become a Date).
+ */
+export function passesOpportunitySchema(fields: ExtractedFields): boolean {
+  const candidate: Record<string, unknown> = {
+    deadlineTimezone: fields.deadlineTimezone,
+    requiredDocuments: fields.requiredDocuments,
+  };
+  if (fields.title !== null) candidate.title = fields.title;
+  if (fields.organization !== null) candidate.organization = fields.organization;
+  if (fields.category !== null) candidate.category = fields.category;
+  if (fields.eligibility !== null) candidate.eligibility = fields.eligibility;
+  if (fields.stipendOrPrize !== null) candidate.stipendOrPrize = fields.stipendOrPrize;
+  if (fields.location !== null) candidate.location = fields.location;
+  if (fields.isRemote !== null) candidate.isRemote = fields.isRemote;
+  if (fields.deadline !== null) {
+    const deadline = zonedDateTimeLocalToUtc(fields.deadline, fields.deadlineTimezone);
+    if (!deadline) return false;
+    candidate.deadline = deadline;
+  }
+  return extractedOpportunitySchema.safeParse(candidate).success;
 }
 
 function stripCodeFence(content: string): string {
@@ -374,8 +420,27 @@ export async function extractOpportunity(
       continue;
     }
 
+    const built = buildResult(parsed.data, model, usage);
+    if (!passesOpportunitySchema(built.fields)) {
+      log({ model, attempt, outcome: "schema-error", latencyMs: now() - startedAt, usage, reason: "schema-error" });
+      lastFailure = toFailure(
+        "schema-error",
+        "The model answer did not pass opportunity validation.",
+        attempt > 1,
+        model,
+        usage,
+      );
+      messages.push({ role: "assistant", content: response.content });
+      messages.push({
+        role: "user",
+        content:
+          "Your answer did not pass validation. Check the category, deadline, timezone, and field types. Return only one valid JSON object.",
+      });
+      continue;
+    }
+
     log({ model, attempt, outcome: "success", latencyMs: now() - startedAt, usage });
-    return buildResult(parsed.data, model, usage);
+    return built;
   }
 
   return lastFailure ?? toFailure("schema-error", "Extraction failed.", true);
