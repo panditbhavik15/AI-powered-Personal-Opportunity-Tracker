@@ -112,7 +112,7 @@ TypeError: Invalid option : option
 
 The audit suggests upgrading `prisma` to a major version. That change is breaking and has not been tested here.
 
-**Status:** Not fixed.
+**Status:** Not fixed. Tried on 15 Dec 2026: `prisma@7.10.1` and `@prisma/client@7.10.1` fail `prisma generate` because Prisma 7 rejects `url = env(...)` in the datasource block and needs a `prisma.config.ts` and the new client generator. That migration touches the schema, the client import in `lib/db.ts` and `proxy.ts`, and the test setup, so it is outside Phase 1. Keep the current versions until a dedicated upgrade change.
 
 ## Known gaps in verification
 
