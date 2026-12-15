@@ -97,8 +97,9 @@ export function ImportForm() {
               {AI_PRIVACY_NOTE}
             </p>
             <p>
-              Each field shows a status: Extracted, No value found, or Needs check. Check
-              every quote against the source before you save.
+              Each field shows a status (Extracted, No value found, or Needs check) and a
+              model confidence level (High, Medium, or Low). Check every quote against the
+              source before you save.
             </p>
           </div>
         )}

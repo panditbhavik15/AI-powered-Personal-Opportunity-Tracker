@@ -86,16 +86,40 @@ const REVIEW_TONE: Record<FieldReviewInfo["status"], string> = {
     "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
 };
 
+const CONFIDENCE_LABEL: Record<NonNullable<FieldReviewInfo["confidence"]>, string> = {
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
+
+const CONFIDENCE_TONE: Record<NonNullable<FieldReviewInfo["confidence"]>, string> = {
+  high:
+    "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
+  medium:
+    "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
+  low:
+    "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200",
+};
+
 function FieldReviewNote({ review }: { review?: FieldReviewInfo }) {
   if (!review) {
     return null;
   }
   return (
     <div className="mt-1.5 space-y-1 text-xs">
-      <span
-        className={`inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${REVIEW_TONE[review.status]}`}
-      >
-        {REVIEW_LABEL[review.status]}
+      <span className="flex flex-wrap items-center gap-1.5">
+        <span
+          className={`inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${REVIEW_TONE[review.status]}`}
+        >
+          {REVIEW_LABEL[review.status]}
+        </span>
+        {review.confidence && (
+          <span
+            className={`inline-flex rounded-md border px-1.5 py-0.5 text-[11px] font-medium ${CONFIDENCE_TONE[review.confidence]}`}
+          >
+            {`Confidence: ${CONFIDENCE_LABEL[review.confidence]}`}
+          </span>
+        )}
       </span>
       {review.evidence && (
         <p className="text-base-600 dark:text-base-300">

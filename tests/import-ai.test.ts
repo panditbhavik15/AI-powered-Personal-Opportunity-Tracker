@@ -473,6 +473,7 @@ describe("import review UI", () => {
           deadline: {
             status: "needs check",
             evidence: "Apply by 20 Dec 2026",
+            confidence: "medium",
             note: "The page gives a date but no time. The time is set to 23:59. Check it.",
           },
           location: { status: "empty" },
@@ -484,6 +485,11 @@ describe("import review UI", () => {
     expect(html).toContain("No value found");
     expect(html).toContain("Frontend Engineering Intern");
     expect(html).toContain("The time is set to 23:59. Check it.");
+    // The model confidence level shows next to the status and quote.
+    expect(html).toContain("Confidence: High");
+    expect(html).toContain("Confidence: Medium");
+    // A field with no confidence level shows no confidence badge.
+    expect(html.match(/Confidence:/g)?.length).toBe(2);
   });
 
   it("shows the privacy note on the import page when AI is enabled", () => {
