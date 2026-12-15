@@ -4,7 +4,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { OpportunityForm } from "@/components/opportunity-form";
 import { SubmitButton } from "@/components/submit-button";
 import { createOpportunityAction } from "@/lib/actions/opportunity";
@@ -14,6 +14,7 @@ import {
   type ImportDraftValues,
 } from "@/lib/actions/import";
 import { AI_PRIVACY_NOTE, type FieldReviewMap } from "@/lib/ai/import-review";
+import { isSafeHttpUrl } from "@/lib/validators/opportunity";
 
 function ImportDraftForm({
   values,
@@ -35,6 +36,16 @@ function ImportDraftForm({
 
 export function ImportForm() {
   const [state, formAction] = useActionState(startImportAction, {});
+  const [prefillUrl, setPrefillUrl] = useState("");
+
+  // Prefill from the bookmarklet link: /opportunities/import?url=...
+  useEffect(() => {
+    const raw = new URLSearchParams(window.location.search).get("url") ?? "";
+    const url = raw.trim();
+    if (url && isSafeHttpUrl(url)) {
+      setPrefillUrl(url);
+    }
+  }, []);
 
   if (state.duplicateId) {
     return (
@@ -139,11 +150,12 @@ export function ImportForm() {
             Source URL
           </label>
           <input
+            key={prefillUrl}
             id="import-sourceUrl"
             name="sourceUrl"
             type="url"
             placeholder="https://example.com/careers/software-intern"
-            defaultValue={state.values?.sourceUrl ?? ""}
+            defaultValue={state.values?.sourceUrl ?? prefillUrl}
             aria-invalid={Boolean(state.fieldErrors?.sourceUrl)}
             aria-describedby={
               state.fieldErrors?.sourceUrl ? "import-sourceUrl-error" : undefined

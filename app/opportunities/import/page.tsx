@@ -2,6 +2,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import Link from "next/link";
+import { Bookmarklet } from "@/components/bookmarklet";
 import { ImportForm } from "@/components/import-form";
 import { AI_PRIVACY_NOTE, isAiExtractionEnabled } from "@/lib/ai/import-review";
 
@@ -45,6 +46,8 @@ export default function ImportOpportunityPage() {
       )}
 
       <ImportForm />
+
+      <Bookmarklet />
     </div>
   );
 }

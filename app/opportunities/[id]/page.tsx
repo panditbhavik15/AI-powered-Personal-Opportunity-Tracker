@@ -337,6 +337,15 @@ export default async function OpportunityDetailPage({
             </div>
 
             <div className="space-y-2 border-t border-base-200 pt-4 dark:border-base-800">
+              {opportunity.deadline && (
+                <a
+                  href={`/opportunities/${opportunity.id}/calendar`}
+                  download
+                  className="block w-full rounded-md border border-base-300 px-3.5 py-2 text-center text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:text-base-100 dark:hover:bg-base-800"
+                >
+                  Add deadline to calendar (.ics)
+                </a>
+              )}
               <Link
                 href={`/opportunities/${opportunity.id}/edit`}
                 className="block w-full rounded-md bg-accent-600 px-3.5 py-2 text-center text-sm font-medium text-white hover:bg-accent-700 dark:bg-accent-600 dark:hover:bg-accent-500"
