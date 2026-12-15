@@ -147,3 +147,36 @@ jobs:
 
       - name: Check seeded rows
         run: npx tsx scripts/check-seed.ts
+
+  docker:
+    runs-on: ubuntu-latest
+
+    env:
+      AUTH_SECRET: ci-test-secret-at-least-32-characters-long
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build image
+        run: docker build -t opportunityos:ci .
+
+      - name: Start full stack
+        run: docker compose --profile full up -d --wait
+
+      - name: Check app responds
+        run: curl -fsS http://127.0.0.1:3000/manifest.webmanifest > /dev/null
+
+      - name: Seed demo data in the app container
+        run: docker compose --profile full exec -T app npm run db:seed
+
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose --profile full logs
+
+      - name: Stop stack
+        if: always()
+        run: docker compose --profile full down -v

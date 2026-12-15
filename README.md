@@ -99,16 +99,20 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 `docker compose up -d` starts only MySQL. To build and run the app and MySQL together:
 
 1. Set `AUTH_SECRET` in `.env` (see step 3 above).
-2. Optional: seed the demo data into the container database with `npm run db:seed`, using `DATABASE_URL="mysql://root:root@127.0.0.1:3306/opportunityos"`.
-3. Start the stack:
+2. Start the stack:
 
    ```bash
    docker compose --profile full up -d --build
    ```
 
-   The app container runs `prisma migrate deploy` on start, then serves the app on [http://localhost:3000](http://localhost:3000).
+   The app container checks `DATABASE_URL` and `AUTH_SECRET`, runs `prisma migrate deploy` on start, then serves the app on [http://localhost:3000](http://localhost:3000).
+3. Optional: seed the demo data in the app container:
 
-Stop it with `docker compose --profile full down` (or `npm run docker:down`). The Dockerfile is `Dockerfile`.
+   ```bash
+   npm run docker:seed
+   ```
+
+Stop it with `docker compose --profile full down` (or `npm run docker:down`). Add `-v` to also delete the database volume. The Dockerfile is `Dockerfile`. CI builds the image and starts the full stack in the `docker` job.
 
 ## Scripts
 
@@ -120,6 +124,7 @@ Stop it with `docker compose --profile full down` (or `npm run docker:down`). Th
 - `npm run db:down` — Stop the MySQL container
 - `npm run docker:up` — Build and start the app and MySQL containers together
 - `npm run docker:down` — Stop the app and MySQL containers
+- `npm run docker:seed` — Run the seed script in a one-off app container
 - `npm run db:seed` — Create the demo account and three sample opportunities
 - `npm run test:upgrade` — Reproduce the manual upgrade path against a database
 

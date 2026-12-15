@@ -51,8 +51,35 @@ npx prisma generate
 | `npm run db:up` | Starts the MySQL 8.4 container. |
 | `npm run db:down` | Stops the MySQL container. |
 | `npm run db:seed` | Runs `prisma db seed` (`scripts/seed.ts`). |
+| `npm run docker:up` | Builds and starts the app and MySQL containers (`--profile full`). |
+| `npm run docker:down` | Stops the app and MySQL containers. |
+| `npm run docker:seed` | Runs the seed script in a one-off app container. |
 
 There is no `lint` script and no ESLint dependency. Type checking is done with `npx tsc --noEmit`.
+
+## Run with Docker
+
+`docker compose up -d` starts only MySQL. The `app` service is behind the `full` profile so local development with `npm run dev` keeps port 3000 free.
+
+1. Set `AUTH_SECRET` in `.env` (see [Environment](#environment)).
+2. Build and start the stack:
+
+   ```bash
+   docker compose --profile full up -d --build
+   ```
+
+   The app container runs `scripts/docker-entrypoint.sh`. It checks `DATABASE_URL` and `AUTH_SECRET`, runs `npx prisma migrate deploy`, then starts the server on port 3000.
+3. Optional: seed the demo data in the container:
+
+   ```bash
+   npm run docker:seed
+   ```
+
+4. Open [http://localhost:3000](http://localhost:3000).
+
+Stop the stack with `npm run docker:down`. The `mysql-data` volume keeps the database between runs; remove it with `docker compose --profile full down -v`.
+
+The CI workflow `typescript.yml` has a `docker` job. It validates the Compose file, builds the image, starts the full stack, checks that `/manifest.webmanifest` responds, and runs the seed script inside the app container.
 
 ## Tests
 

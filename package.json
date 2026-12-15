@@ -12,6 +12,7 @@
     "db:down": "docker compose down",
     "docker:up": "docker compose --profile full up -d --build",
     "docker:down": "docker compose --profile full down",
+    "docker:seed": "docker compose --profile full run --rm app npm run db:seed",
     "db:seed": "prisma db seed"
   },
   "dependencies": {

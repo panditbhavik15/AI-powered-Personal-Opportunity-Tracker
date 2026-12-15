@@ -26,7 +26,7 @@ ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
 # The Prisma CLI and tsx stay in the image so the container can run
-# `prisma migrate deploy` before it starts the server.
+# migrations and the seed script.
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/package-lock.json ./package-lock.json
@@ -35,10 +35,11 @@ COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/scripts ./scripts
+COPY --from=builder /app/lib/prisma-adapter.ts ./lib/prisma-adapter.ts
 COPY --from=builder /app/lib/generated ./lib/generated
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/.next ./.next
 
 EXPOSE 3000
 
-CMD ["sh", "-c", "npx prisma migrate deploy && npm run start"]
+CMD ["sh", "scripts/docker-entrypoint.sh"]
