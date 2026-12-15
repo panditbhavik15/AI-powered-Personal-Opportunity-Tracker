@@ -80,3 +80,67 @@ export function resetLoginFailures(key: string): void {
 export function resetAllLoginLimits(): void {
   store().clear();
 }
+
+// Generic fixed-window rate limiter for non-login actions (for example the
+// planned AI extraction import). The caller supplies a key such as
+// "ai-import:<userId>". Counters live in memory and reset on restart.
+
+export interface RateLimitResult {
+  allowed: boolean;
+  remaining: number;
+  retryAfterSeconds: number;
+}
+
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+const RATE_STORE_KEY = "__opportunityosRateLimits";
+
+const globalRateStore = globalThis as unknown as {
+  [RATE_STORE_KEY]?: Map<string, RateBucket>;
+};
+
+function rateStore(): Map<string, RateBucket> {
+  if (!globalRateStore[RATE_STORE_KEY]) {
+    globalRateStore[RATE_STORE_KEY] = new Map<string, RateBucket>();
+  }
+  return globalRateStore[RATE_STORE_KEY];
+}
+
+export function checkRateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+  now: number = Date.now(),
+): RateLimitResult {
+  const buckets = rateStore();
+  const safeLimit = Math.max(0, Math.floor(limit));
+  let bucket = buckets.get(key);
+  if (!bucket || bucket.resetAt <= now) {
+    bucket = { count: 0, resetAt: now + windowMs };
+    buckets.set(key, bucket);
+  }
+  if (bucket.count >= safeLimit) {
+    return {
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+    };
+  }
+  bucket.count += 1;
+  return {
+    allowed: true,
+    remaining: safeLimit - bucket.count,
+    retryAfterSeconds: 0,
+  };
+}
+
+export function resetRateLimit(key: string): void {
+  rateStore().delete(key);
+}
+
+export function resetAllRateLimits(): void {
+  rateStore().clear();
+}
