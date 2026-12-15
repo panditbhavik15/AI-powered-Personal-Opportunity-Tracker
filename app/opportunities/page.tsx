@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { formatDeadlineInTimezone } from "@/lib/deadline";
+import { computeFitScore, profileFromRecord } from "@/lib/fit-score";
 import {
   opportunityFilterSchema,
   type CategoryValue,
@@ -61,6 +62,11 @@ export default async function OpportunitiesPage({
       })
     : [];
 
+  const profile = isDbConfigured
+    ? await db.userProfile.findUnique({ where: { userId: session.userId } })
+    : null;
+  const fitProfile = profile ? profileFromRecord(profile) : null;
+
   const listItems: OpportunityListItem[] = opportunities.map((opp) => ({
     id: opp.id,
     title: opp.title,
@@ -72,6 +78,7 @@ export default async function OpportunitiesPage({
     deadlineTimezone: opp.deadlineTimezone,
     location: opp.location,
     isRemote: opp.isRemote,
+    fitScore: computeFitScore(fitProfile, opp)?.score ?? null,
   }));
 
   return (

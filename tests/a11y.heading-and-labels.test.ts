@@ -91,6 +91,47 @@ describe("a11y.heading-and-labels", () => {
     assertAllControlsLabeled(html);
   });
 
+  it("shows a fit score badge only when a score exists, in the same deadline order", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(OpportunitiesView, {
+        items: [
+          {
+            id: "opp-1",
+            title: "First by deadline",
+            organization: "Acme",
+            category: "INTERNSHIP",
+            status: "DISCOVERED",
+            deadlineIso: "2026-12-20T00:00:00.000Z",
+            deadlineFallback: "Dec 20, 2026",
+            deadlineTimezone: "Asia/Kolkata",
+            location: null,
+            isRemote: false,
+            fitScore: 85,
+          },
+          {
+            id: "opp-2",
+            title: "Second by deadline",
+            organization: "Beta",
+            category: "JOB",
+            status: "DISCOVERED",
+            deadlineIso: "2027-01-10T00:00:00.000Z",
+            deadlineFallback: "Jan 10, 2027",
+            deadlineTimezone: "Asia/Kolkata",
+            location: null,
+            isRemote: false,
+            fitScore: null,
+          },
+        ],
+      }),
+    );
+    expect(html).toContain("Fit 85");
+    expect(html).not.toContain("Fit 0");
+    expect(html).not.toContain("Fit null");
+    expect(html.indexOf("First by deadline")).toBeLessThan(
+      html.indexOf("Second by deadline"),
+    );
+  });
+
   it("contains no dangerouslySetInnerHTML in app, components, or lib", () => {
     const roots = ["app", "components", "lib"];
     for (const dir of roots) {

@@ -31,6 +31,23 @@ export function StatusBadge({ status }: { status: OpportunityStatusValue }) {
   );
 }
 
+export function FitScoreBadge({ score }: { score: number }) {
+  const tone =
+    score >= 75
+      ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+      : score >= 50
+        ? "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200"
+        : "border-base-300 bg-base-100 text-base-800 dark:border-base-700 dark:bg-base-800 dark:text-base-100";
+  return (
+    <span
+      title="Fit score from your profile"
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tone}`}
+    >
+      Fit {score}
+    </span>
+  );
+}
+
 export function DeadlineBadge({
   deadline,
   status,

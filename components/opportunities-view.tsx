@@ -6,7 +6,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { LocalizedDate } from "@/components/localized-date";
-import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
+import {
+  DeadlineBadge,
+  FitScoreBadge,
+  StatusBadge,
+} from "@/components/opportunity-badges";
 import { StatusSelect } from "@/components/status-select";
 import {
   CATEGORY_LABELS,
@@ -25,6 +29,8 @@ export interface OpportunityListItem {
   deadlineTimezone: string;
   location: string | null;
   isRemote: boolean;
+  /** Fit score from the user's profile, or null when the profile is empty. */
+  fitScore?: number | null;
 }
 
 export function OpportunitiesView({ items }: { items: OpportunityListItem[] }) {
@@ -89,6 +95,7 @@ export function OpportunitiesView({ items }: { items: OpportunityListItem[] }) {
                   {CATEGORY_LABELS[opp.category]}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {opp.fitScore != null && <FitScoreBadge score={opp.fitScore} />}
                   <StatusBadge status={opp.status} />
                   <DeadlineBadge deadline={opp.deadlineIso} status={opp.status} showDays />
                 </div>
@@ -175,12 +182,17 @@ export function OpportunitiesView({ items }: { items: OpportunityListItem[] }) {
                   className="hover:bg-base-50 dark:hover:bg-base-800/50"
                 >
                   <td className="px-4 py-3 font-medium">
-                    <Link
-                      href={`/opportunities/${opp.id}`}
-                      className="text-base-900 hover:text-accent-600 hover:underline dark:text-base-100 dark:hover:text-accent-400"
-                    >
-                      {opp.title}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/opportunities/${opp.id}`}
+                        className="text-base-900 hover:text-accent-600 hover:underline dark:text-base-100 dark:hover:text-accent-400"
+                      >
+                        {opp.title}
+                      </Link>
+                      {opp.fitScore != null && (
+                        <FitScoreBadge score={opp.fitScore} />
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-base-700 dark:text-base-300">
                     {opp.organization}
