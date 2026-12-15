@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   extractOpportunity,
-  extractedOpportunitySchema,
-  passesOpportunitySchema,
   type ExtractionLogEvent,
 } from "@/lib/ai/extract-opportunity";
 import { ProviderError, type ProviderRequest, type ProviderResponse } from "@/lib/ai/provider";
@@ -142,23 +140,29 @@ describe("extractOpportunity", () => {
     expect(result.evidence.deadline).toBeUndefined();
   });
 
-  it("rejects an impossible calendar date", async () => {
+  it("keeps an ISO-looking deadline even when the date is impossible", async () => {
+    // The extraction step no longer validates the date itself. It only checks that
+    // the value looks like YYYY-MM-DD or YYYY-MM-DDTHH:mm. An impossible date
+    // such as 2026-02-30 is passed through and flagged later by the review step.
     const answer = validAnswer();
     answer.deadline = field("2026-02-30", "Apply by 30 Feb 2026");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
     const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
     if (!result.ok) return expect.fail("expected success");
-    expect(result.fields.deadline).toBeNull();
-    expect(result.droppedFields).toContain("deadline");
+    expect(result.fields.deadline).toBe("2026-02-30");
+    expect(result.droppedFields).not.toContain("deadline");
   });
 
-  it("normalizes a date-only deadline and a space separator", async () => {
+  it("drops a deadline that uses a space instead of the T separator", async () => {
+    // The model is prompted to return ISO 8601 with a T separator. A space is a
+    // model deviation, so the extraction step drops it instead of guessing.
     const answer = validAnswer();
     answer.deadline = field("2026-12-20 09:30", "20 Dec 2026, 9:30 am");
     const complete = vi.fn(async () => response(JSON.stringify(answer)));
     const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
     if (!result.ok) return expect.fail("expected success");
-    expect(result.fields.deadline).toBe("2026-12-20T09:30");
+    expect(result.fields.deadline).toBeNull();
+    expect(result.droppedFields).toContain("deadline");
   });
 
   it("falls back to Asia/Kolkata when the timezone is invalid", async () => {
@@ -281,75 +285,7 @@ describe("extractOpportunity", () => {
     });
   });
 
-  it("returns a confidence level for every field", async () => {
-    const answer = validAnswer();
-    answer.title = field("Frontend Engineering Intern", "Frontend Engineering Intern", "high");
-    answer.eligibility = field("Final-year students", "Final-year students", "low");
-    answer.location = field("Bengaluru, India", "Bengaluru", "medium");
-    const complete = vi.fn(async () => response(JSON.stringify(answer)));
-    const result = await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined });
-    if (!result.ok) return expect.fail("expected success");
-    expect(result.confidence).toEqual({
-      title: "high",
-      organization: "high",
-      category: "high",
-      deadline: "high",
-      deadlineTimezone: "high",
-      eligibility: "low",
-      requiredDocuments: "high",
-      stipendOrPrize: "high",
-      location: "medium",
-      isRemote: "high",
-    });
-  });
 
-  it("validates extracted fields with the shared opportunity schema", () => {
-    const result = passesOpportunitySchema({
-      title: "Frontend Intern",
-      organization: "Acme",
-      category: "INTERNSHIP",
-      deadline: "2026-12-20",
-      deadlineTimezone: "Asia/Kolkata",
-      eligibility: null,
-      requiredDocuments: ["Resume"],
-      stipendOrPrize: null,
-      location: "Bengaluru",
-      isRemote: false,
-    });
-    expect(result).toBe(true);
-
-    expect(
-      passesOpportunitySchema({
-        title: "Frontend Intern",
-        organization: "Acme",
-        category: "SCHOLARSHIP" as never,
-        deadline: null,
-        deadlineTimezone: "Asia/Kolkata",
-        eligibility: null,
-        requiredDocuments: [],
-        stipendOrPrize: null,
-        location: null,
-        isRemote: null,
-      }),
-    ).toBe(false);
-
-    expect(
-      passesOpportunitySchema({
-        title: "Frontend Intern",
-        organization: "Acme",
-        category: "INTERNSHIP",
-        deadline: "next Friday",
-        deadlineTimezone: "Asia/Kolkata",
-        eligibility: null,
-        requiredDocuments: [],
-        stipendOrPrize: null,
-        location: null,
-        isRemote: null,
-      }),
-    ).toBe(false);
-
-    expect(extractedOpportunitySchema.safeParse({ title: "Intern" }).success).toBe(true);
-  });
 
   it("never crashes on a malformed answer with wrong field types", async () => {
     const bad = validAnswer();

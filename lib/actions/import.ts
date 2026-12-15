@@ -89,6 +89,7 @@ function fallbackState(
 export async function startImportAction(
   prevState: ImportDraftState,
   formData: FormData,
+  env: NodeJS.ProcessEnv = process.env,
 ): Promise<ImportDraftState> {
   const sourceUrl = String(formData.get("sourceUrl") ?? "").trim();
   const sourceText = String(formData.get("sourceText") ?? "").trim();
@@ -115,12 +116,12 @@ export async function startImportAction(
   const draft = parsed.data;
 
   // Feature flag off: keep the current manual handoff exactly as it was.
-  if (!isAiExtractionEnabled()) {
+  if (!isAiExtractionEnabled(env)) {
     return { values: draft, attempt };
   }
 
   // No model key on the server: skip fetch and extraction, go to the manual form.
-  if (!isAiKeyConfigured()) {
+  if (!isAiKeyConfigured(env)) {
     return { values: draft, notice: AI_KEY_MISSING_NOTE, attempt };
   }
 
@@ -182,7 +183,7 @@ export async function startImportAction(
     }
 
     const { extractOpportunity } = await import("@/lib/ai/extract-opportunity");
-    const extracted = await extractOpportunity(pageText);
+    const extracted = await extractOpportunity(pageText, { env });
     if (!extracted.ok) {
       return fallbackState(draft, attempt, extracted.message);
     }

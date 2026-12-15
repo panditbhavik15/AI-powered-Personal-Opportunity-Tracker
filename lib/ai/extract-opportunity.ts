@@ -5,9 +5,8 @@
 // Pure server code: no database writes and no UI work. Any failure returns a
 // typed result so the caller can fall back to the manual form.
 
-import { isValidTimeZone, zonedDateTimeLocalToUtc } from "@/lib/deadline";
+import { isValidTimeZone } from "@/lib/deadline";
 import {
-  opportunitySchema,
   type CategoryValue,
 } from "@/lib/validators/opportunity";
 import { extractionAnswerSchema, type Confidence, type ExtractionAnswer } from "./extraction-schema";
@@ -65,8 +64,6 @@ export interface ExtractSuccess {
   ok: true;
   fields: ExtractedFields;
   evidence: Partial<Record<ExtractionField, FieldEvidence>>;
-  /** Confidence level per field, taken from the model answer. */
-  confidence: Record<ExtractionField, Confidence>;
   droppedFields: ExtractionField[];
   model: string;
   usage?: ProviderUsage;
@@ -97,6 +94,8 @@ export interface ExtractOpportunityOptions {
   complete?: (request: ProviderRequest) => Promise<ProviderResponse>;
   /** Override the log sink. Defaults to one JSON line on console.info. */
   log?: (event: ExtractionLogEvent) => void;
+  /** Environment used for the model provider config. Defaults to process.env. */
+  env?: NodeJS.ProcessEnv;
   textLimit?: number;
   now?: () => number;
 }
@@ -135,25 +134,12 @@ function toFailure(
   return { ok: false, reason, message, retried, ...(model ? { model } : {}), ...(usage ? { usage } : {}) };
 }
 
-function normalizeDeadline(value: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value.trim());
-  if (!match) return null;
-  const year = Number(match[1]);
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  const check = new Date(Date.UTC(year, month - 1, day));
-  if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-    return null;
-  }
-  if (match[4] !== undefined) {
-    const hour = Number(match[4]);
-    const minute = Number(match[5]);
-    const second = match[6] !== undefined ? Number(match[6]) : 0;
-    if (hour > 23 || minute > 59 || second > 59) return null;
-    return `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`;
-  }
-  return `${match[1]}-${match[2]}-${match[3]}`;
+function looksLikeIsoDeadline(value: string): boolean {
+  // Keep the extraction step out of full form validation. It accepts only the
+  // formats the review step can round-trip (date-only or T+HH:mm), as the model
+  // prompt requests. Seconds, spaces, and other variants are dropped so the
+  // review never sees a value it cannot validate.
+  return /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(value.trim());
 }
 
 function hasText(value: string | null | undefined): value is string {
@@ -206,17 +192,14 @@ function buildResult(answer: ExtractionAnswer, model: string, usage?: ProviderUs
   if (rawDeadline && rawDeadline.trim() !== "") {
     if (!hasText(answer.deadline.evidence)) {
       droppedFields.push("deadline");
+    } else if (!looksLikeIsoDeadline(rawDeadline)) {
+      droppedFields.push("deadline");
     } else {
-      const normalized = normalizeDeadline(rawDeadline);
-      if (normalized) {
-        deadline = normalized;
-        evidence.deadline = {
-          quote: answer.deadline.evidence.trim(),
-          confidence: answer.deadline.confidence,
-        };
-      } else {
-        droppedFields.push("deadline");
-      }
+      deadline = rawDeadline.trim();
+      evidence.deadline = {
+        quote: answer.deadline.evidence.trim(),
+        confidence: answer.deadline.confidence,
+      };
     }
   }
 
@@ -297,52 +280,12 @@ function buildResult(answer: ExtractionAnswer, model: string, usage?: ProviderUs
       isRemote,
     },
     evidence,
-    confidence: {
-      title: answer.title.confidence,
-      organization: answer.organization.confidence,
-      category: answer.category.confidence,
-      deadline: answer.deadline.confidence,
-      deadlineTimezone: answer.deadlineTimezone.confidence,
-      eligibility: answer.eligibility.confidence,
-      requiredDocuments: answer.requiredDocuments.confidence,
-      stipendOrPrize: answer.stipendOrPrize.confidence,
-      location: answer.location.confidence,
-      isRemote: answer.isRemote.confidence,
-    },
     droppedFields,
     model,
     ...(usage ? { usage } : {}),
   };
 }
 
-// Same rules as the manual form, but every field is optional because the model
-// may return only some fields. Malformed answers fail here and never reach the form.
-export const extractedOpportunitySchema = opportunitySchema.partial();
-
-/**
- * Validates extracted fields against the shared opportunity Zod schema.
- * Returns false when a value breaks the schema rules (for example a bad
- * category or a deadline that cannot become a Date).
- */
-export function passesOpportunitySchema(fields: ExtractedFields): boolean {
-  const candidate: Record<string, unknown> = {
-    deadlineTimezone: fields.deadlineTimezone,
-    requiredDocuments: fields.requiredDocuments,
-  };
-  if (fields.title !== null) candidate.title = fields.title;
-  if (fields.organization !== null) candidate.organization = fields.organization;
-  if (fields.category !== null) candidate.category = fields.category;
-  if (fields.eligibility !== null) candidate.eligibility = fields.eligibility;
-  if (fields.stipendOrPrize !== null) candidate.stipendOrPrize = fields.stipendOrPrize;
-  if (fields.location !== null) candidate.location = fields.location;
-  if (fields.isRemote !== null) candidate.isRemote = fields.isRemote;
-  if (fields.deadline !== null) {
-    const deadline = zonedDateTimeLocalToUtc(fields.deadline, fields.deadlineTimezone);
-    if (!deadline) return false;
-    candidate.deadline = deadline;
-  }
-  return extractedOpportunitySchema.safeParse(candidate).success;
-}
 
 function stripCodeFence(content: string): string {
   const trimmed = content.trim();
@@ -359,7 +302,10 @@ export async function extractOpportunity(
     return toFailure("empty-text", "There is no page text to extract from.", false);
   }
 
-  const complete = options.complete ?? ((request: ProviderRequest) => callProvider(request));
+  const complete =
+    options.complete ??
+    ((request: ProviderRequest) =>
+      callProvider(request, { env: options.env ?? process.env }));
   const log = options.log ?? defaultLog;
   const now = options.now ?? (() => Date.now());
   const limit = options.textLimit ?? MAX_MODEL_TEXT_CHARS;
@@ -421,23 +367,6 @@ export async function extractOpportunity(
     }
 
     const built = buildResult(parsed.data, model, usage);
-    if (!passesOpportunitySchema(built.fields)) {
-      log({ model, attempt, outcome: "schema-error", latencyMs: now() - startedAt, usage, reason: "schema-error" });
-      lastFailure = toFailure(
-        "schema-error",
-        "The model answer did not pass opportunity validation.",
-        attempt > 1,
-        model,
-        usage,
-      );
-      messages.push({ role: "assistant", content: response.content });
-      messages.push({
-        role: "user",
-        content:
-          "Your answer did not pass validation. Check the category, deadline, timezone, and field types. Return only one valid JSON object.",
-      });
-      continue;
-    }
 
     log({ model, attempt, outcome: "success", latencyMs: now() - startedAt, usage });
     return built;

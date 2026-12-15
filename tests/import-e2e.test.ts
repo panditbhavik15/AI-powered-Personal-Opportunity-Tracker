@@ -1,6 +1,9 @@
 // End-to-end tests for the import Server Action.
-// Only global fetch is mocked (page fetch + model call). The real fetcher,
-// provider adapter, extractor, and review builder run.
+// Global fetch is stubbed (page fetch + model call) and a few server modules
+// are mocked (db, auth, rate-limit helpers, Next caching/navigation). The
+// real fetcher, provider adapter, extractor, and review builder run, and they
+// receive their env from the action call instead of reading process.env
+// globally.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,9 +29,17 @@ vi.mock("next/navigation", () => ({
 
 const { startImportAction } = await import("@/lib/actions/import");
 const { resetRateLimit } = await import("@/lib/rate-limit");
+const { AI_KEY_MISSING_NOTE } = await import("@/lib/ai/import-review");
 
 const USER_ID = "user-1";
 const SOURCE_URL = "https://example.com/careers/frontend-intern";
+
+const TEST_ENV = {
+  NODE_ENV: "test",
+  AI_EXTRACTION_ENABLED: "true",
+  GEMINI_API_KEY: "test-key",
+  AI_MODEL: "test-model",
+} as NodeJS.ProcessEnv;
 const PAGE_HTML =
   "<html><body><h1>Frontend Engineering Intern</h1><p>Acme Labs is hiring in Bengaluru. Apply by 20 Dec 2026, 11:59 pm IST. Final-year students. Resume required. Stipend INR 30,000 per month.</p></body></html>";
 
@@ -91,10 +102,6 @@ function isChatCall(url: string): boolean {
 describe("import flow with mocked fetch and model", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.AI_EXTRACTION_ENABLED = "true";
-    process.env.GEMINI_API_KEY = "test-key";
-    process.env.AI_MODEL = "test-model";
-    delete process.env.AI_PROVIDER_BASE_URL;
     resetRateLimit(`ai-import:${USER_ID}`);
     mockRequireUserId.mockResolvedValue(USER_ID);
     mockFindFirst.mockResolvedValue(null);
@@ -102,9 +109,6 @@ describe("import flow with mocked fetch and model", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
-    delete process.env.AI_EXTRACTION_ENABLED;
-    delete process.env.GEMINI_API_KEY;
-    delete process.env.AI_MODEL;
   });
 
   it("pre-fills fields, quotes, and confidence from valid model JSON", async () => {
@@ -119,7 +123,7 @@ describe("import flow with mocked fetch and model", () => {
       return pageResponse();
     });
 
-    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }));
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBeUndefined();
@@ -164,7 +168,7 @@ describe("import flow with mocked fetch and model", () => {
       throw error;
     });
 
-    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }));
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBe("The page took too long to load.");
@@ -185,7 +189,7 @@ describe("import flow with mocked fetch and model", () => {
       return pageResponse();
     });
 
-    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }));
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBe("The model took too long to answer.");
@@ -205,7 +209,7 @@ describe("import flow with mocked fetch and model", () => {
       return pageResponse();
     });
 
-    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }));
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBe("The model answer was not valid JSON.");
@@ -227,7 +231,7 @@ describe("import flow with mocked fetch and model", () => {
       return pageResponse();
     });
 
-    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }));
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBe("The model answer did not match the required schema.");
@@ -241,7 +245,7 @@ describe("import flow with mocked fetch and model", () => {
     const fetchMock = stubFetch(async () => pageResponse());
 
     for (const badUrl of ["ftp://example.com/role", "javascript:alert(1)", "not a url"]) {
-      const result = await startImportAction({}, draftForm({ sourceUrl: badUrl }));
+      const result = await startImportAction({}, draftForm({ sourceUrl: badUrl }), TEST_ENV);
       expect(result.fieldErrors?.sourceUrl, badUrl).toBeDefined();
       expect(result.review, badUrl).toBeUndefined();
     }
@@ -256,7 +260,7 @@ describe("import flow with mocked fetch and model", () => {
     });
 
     const pasted = "Frontend Engineering Intern at Acme Labs. Apply by 20 Dec 2026, 11:59 pm IST.";
-    const result = await startImportAction({}, draftForm({ sourceText: pasted }));
+    const result = await startImportAction({}, draftForm({ sourceText: pasted }), TEST_ENV);
 
     expect(result.error).toBeUndefined();
     expect(result.fallbackReason).toBeUndefined();
@@ -264,6 +268,72 @@ describe("import flow with mocked fetch and model", () => {
     expect(result.values?.sourceText).toBe(pasted);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(isChatCall(String(fetchMock.mock.calls[0][0]))).toBe(true);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("shows a quiet notice when no model key is configured and skips extraction", async () => {
+    const noKeyEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      AI_EXTRACTION_ENABLED: "true",
+    };
+
+    const fetchMock = stubFetch(async () => {
+      throw new Error("Unexpected fetch call");
+    });
+
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), noKeyEnv);
+
+    expect(result.error).toBeUndefined();
+    expect(result.fallbackReason).toBeUndefined();
+    expect(result.notice).toBe(AI_KEY_MISSING_NOTE);
+    expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "" });
+    expect(result.review).toBeUndefined();
+    // With no key, the pipeline returns before any page fetch or model call.
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("keeps the manual handoff when the AI feature flag is off", async () => {
+    const flagOffEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      GEMINI_API_KEY: "test-key",
+      AI_MODEL: "test-model",
+    };
+
+    const fetchMock = stubFetch(async () => {
+      throw new Error("Unexpected fetch call");
+    });
+
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), flagOffEnv);
+
+    expect(result.error).toBeUndefined();
+    expect(result.notice).toBeUndefined();
+    expect(result.fallbackReason).toBeUndefined();
+    expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "" });
+    expect(result.review).toBeUndefined();
+    // Flag off: the action returns before any fetch or duplicate check.
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the existing opportunity when the source URL is already tracked", async () => {
+    mockFindFirst.mockResolvedValueOnce({ id: "opp-42" });
+
+    const fetchMock = stubFetch(async () => {
+      throw new Error("Unexpected fetch call");
+    });
+
+    const result = await startImportAction({}, draftForm({ sourceUrl: SOURCE_URL }), TEST_ENV);
+
+    expect(result.error).toBeUndefined();
+    expect(result.fallbackReason).toBeUndefined();
+    expect(result.notice).toBeUndefined();
+    expect(result.duplicateId).toBe("opp-42");
+    expect(result.duplicateUrl).toBe(SOURCE_URL);
+    expect(result.values).toBeUndefined();
+    expect(result.review).toBeUndefined();
+    // Duplicate check happens before rate limit, fetch, and extraction.
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(mockCreate).not.toHaveBeenCalled();
   });
 });

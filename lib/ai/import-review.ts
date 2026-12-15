@@ -5,7 +5,7 @@
 // They turn extracted fields into form values plus per-field status markers,
 // and validate the values with the same Zod schema as the manual form.
 
-import { zonedDateTimeLocalToUtc } from "@/lib/deadline";
+import { utcToZonedDateTimeLocal, zonedDateTimeLocalToUtc } from "@/lib/deadline";
 import { opportunitySchema } from "@/lib/validators/opportunity";
 import type { Confidence } from "./extraction-schema";
 import type { ExtractedFields, ExtractionField, FieldEvidence } from "./extract-opportunity";
@@ -71,13 +71,20 @@ export function isAiExtractionEnabled(env: NodeJS.ProcessEnv = process.env): boo
   return (env.AI_EXTRACTION_ENABLED ?? "").trim().toLowerCase() === "true";
 }
 
-export const AI_KEY_MISSING_NOTE =
-  "AI extraction is off because GEMINI_API_KEY is not set. Fill in the manual form below.";
-
-/** True when the server has a Gemini API key for the extraction step. */
+/** True when the server has any accepted model key for the extraction step. */
 export function isAiKeyConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean((env.GEMINI_API_KEY ?? "").trim());
+  return Boolean(
+    (env.AI_PROVIDER_API_KEY ?? "").trim() || (env.GEMINI_API_KEY ?? "").trim(),
+  );
 }
+
+/**
+ * Short notice shown when AI extraction is skipped because no accepted model
+ * key is configured on the server. Keep the wording key-agnostic because the
+ * provider accepts more than one key.
+ */
+export const AI_KEY_MISSING_NOTE =
+  "AI extraction is off because no model API key is configured on the server. Fill in the manual form below.";
 
 const DROPPED_NOTE = "The model found a value, but no clear quote supports it. Check the page.";
 const LOW_CONFIDENCE_NOTE = "The quote is a weak match. Check this value.";
@@ -161,8 +168,16 @@ export function buildImportReview(input: ImportReviewInput): ImportReviewResult 
     const local = dateOnly ? `${fields.deadline}T23:59` : fields.deadline;
     const utc = zonedDateTimeLocalToUtc(local, deadlineTimezone);
     if (utc && !Number.isNaN(utc.getTime())) {
-      deadlineValue = local;
-      deadlineDate = utc;
+      // Guard against engines that roll over impossible dates (for example
+      // 2026-02-30) instead of returning NaN. A round-trip through the local
+      // wall-clock format must reproduce the input.
+      const roundTrip = utcToZonedDateTimeLocal(utc, deadlineTimezone);
+      if (roundTrip === local) {
+        deadlineValue = local;
+        deadlineDate = utc;
+      } else {
+        deadlineUnparseable = true;
+      }
     } else {
       deadlineUnparseable = true;
     }

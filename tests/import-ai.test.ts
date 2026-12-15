@@ -1,3 +1,6 @@
+// OpportunityOS — Copyright 2026 panditbhavik15
+// Licensed under the Apache License, Version 2.0
+
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
@@ -17,9 +20,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 const mockRequireUserId = vi.fn();
-vi.mock("@/lib/auth", () => ({
-  requireUserId: mockRequireUserId,
-}));
+vi.mock("@/lib/auth", () => ({ requireUserId: mockRequireUserId }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -37,8 +38,12 @@ vi.mock("@/lib/ai/extract-opportunity", () => ({
 }));
 
 const { startImportAction } = await import("@/lib/actions/import");
-const { buildImportReview, isAiExtractionEnabled, isAiKeyConfigured, AI_KEY_MISSING_NOTE } =
-  await import("@/lib/ai/import-review");
+const {
+  buildImportReview,
+  isAiExtractionEnabled,
+  isAiKeyConfigured,
+  AI_KEY_MISSING_NOTE,
+} = await import("@/lib/ai/import-review");
 const { resetRateLimit } = await import("@/lib/rate-limit");
 const { OpportunityForm } = await import("@/components/opportunity-form");
 const { default: ImportOpportunityPage } = await import(
@@ -50,6 +55,14 @@ import type { ExtractedFields, ExtractionField, FieldEvidence } from "@/lib/ai/e
 const USER_ID = "user-1";
 const SOURCE_URL = "https://example.com/careers/frontend-intern";
 const MODEL = "test-model";
+
+const TEST_ENV = {
+  NODE_ENV: "test",
+  AI_EXTRACTION_ENABLED: "true",
+  GEMINI_API_KEY: "test-key",
+  AI_MODEL: MODEL,
+} as NodeJS.ProcessEnv;
+
 const PAGE_HTML =
   "<html><body><h1>Frontend Engineering Intern</h1><p>Acme Labs is hiring. Apply by 20 Dec 2026, 11:59 pm IST. Final-year students. Resume required.</p></body></html>";
 
@@ -120,7 +133,7 @@ describe("AI import feature flag", () => {
     ).toBe(true);
   });
 
-  it("checks the Gemini key setting", () => {
+  it("accepts either accepted model key as configured", () => {
     expect(isAiKeyConfigured({} as unknown as NodeJS.ProcessEnv)).toBe(false);
     expect(
       isAiKeyConfigured({ GEMINI_API_KEY: "  " } as unknown as NodeJS.ProcessEnv),
@@ -128,40 +141,58 @@ describe("AI import feature flag", () => {
     expect(
       isAiKeyConfigured({ GEMINI_API_KEY: "key" } as unknown as NodeJS.ProcessEnv),
     ).toBe(true);
+    expect(
+      isAiKeyConfigured({ AI_PROVIDER_API_KEY: "key" } as unknown as NodeJS.ProcessEnv),
+    ).toBe(true);
+    expect(
+      isAiKeyConfigured({
+        AI_PROVIDER_API_KEY: "   ",
+        GEMINI_API_KEY: "key",
+      } as unknown as NodeJS.ProcessEnv),
+    ).toBe(true);
   });
 
-  it("skips AI and shows a quiet banner when GEMINI_API_KEY is missing", async () => {
+  it("shows a quiet notice when no model key is configured and skips extraction", async () => {
     vi.clearAllMocks();
-    process.env.AI_EXTRACTION_ENABLED = "true";
-    const previousKey = process.env.GEMINI_API_KEY;
-    delete process.env.GEMINI_API_KEY;
-    try {
-      const result = await startImportAction(
-        {},
-        draftForm({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" }),
-      );
-      expect(result.error).toBeUndefined();
-      expect(result.notice).toBe(AI_KEY_MISSING_NOTE);
-      expect(result.notice).toContain("GEMINI_API_KEY");
-      expect(result.fallbackReason).toBeUndefined();
-      expect(result.review).toBeUndefined();
-      expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" });
-      expect(mockFetchPage).not.toHaveBeenCalled();
-      expect(mockExtractOpportunity).not.toHaveBeenCalled();
-      expect(mockFindFirst).not.toHaveBeenCalled();
-      expect(mockCreate).not.toHaveBeenCalled();
-    } finally {
-      if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
-      else process.env.GEMINI_API_KEY = previousKey;
-    }
+
+    const noKeyEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      AI_EXTRACTION_ENABLED: "true",
+    };
+
+    const result = await startImportAction(
+      {},
+      draftForm({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" }),
+      noKeyEnv,
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.notice).toBe(AI_KEY_MISSING_NOTE);
+    expect(result.notice).not.toContain("GEMINI_API_KEY");
+    expect(result.fallbackReason).toBeUndefined();
+    expect(result.review).toBeUndefined();
+    expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "Pasted text" });
+    expect(mockFetchPage).not.toHaveBeenCalled();
+    expect(mockExtractOpportunity).not.toHaveBeenCalled();
+    expect(mockFindFirst).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it("keeps the current manual handoff when the flag is off", async () => {
-    delete process.env.AI_EXTRACTION_ENABLED;
+    vi.clearAllMocks();
+
+    const flagOffEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
+      GEMINI_API_KEY: "test-key",
+      AI_MODEL: MODEL,
+    };
+
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      flagOffEnv,
     );
+
     expect(result.error).toBeUndefined();
     expect(result.values).toEqual({ sourceUrl: SOURCE_URL, sourceText: "" });
     expect(result.review).toBeUndefined();
@@ -173,11 +204,14 @@ describe("AI import feature flag", () => {
   });
 
   it("validates input before it looks at the flag or calls the model", async () => {
-    process.env.AI_EXTRACTION_ENABLED = "true";
+    vi.clearAllMocks();
+
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: "javascript:alert(1)" }),
+      TEST_ENV,
     );
+
     expect(result.fieldErrors?.sourceUrl).toBeDefined();
     expect(mockFetchPage).not.toHaveBeenCalled();
     expect(mockExtractOpportunity).not.toHaveBeenCalled();
@@ -187,8 +221,6 @@ describe("AI import feature flag", () => {
 describe("AI import with the flag on", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.AI_EXTRACTION_ENABLED = "true";
-    process.env.GEMINI_API_KEY = "test-key";
     resetRateLimit(`ai-import:${USER_ID}`);
     mockRequireUserId.mockResolvedValue(USER_ID);
     mockFindFirst.mockResolvedValue(null);
@@ -205,6 +237,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.error).toBeUndefined();
@@ -237,6 +270,7 @@ describe("AI import with the flag on", () => {
     expect(mockFetchPage).toHaveBeenCalledWith(SOURCE_URL);
     expect(mockExtractOpportunity).toHaveBeenCalledWith(
       expect.stringContaining("Frontend Engineering Intern"),
+      expect.objectContaining({ env: expect.any(Object) }),
     );
     // No write path runs before the user submits the form.
     expect(mockCreate).not.toHaveBeenCalled();
@@ -261,6 +295,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.review?.fields.eligibility?.status).toBe("needs check");
@@ -277,6 +312,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.duplicateId).toBe("opp-existing");
@@ -297,6 +333,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.error).toBeUndefined();
@@ -320,11 +357,13 @@ describe("AI import with the flag on", () => {
         sourceUrl: SOURCE_URL,
         sourceText: "Pasted text: Frontend Engineering Intern at Acme Labs",
       }),
+      TEST_ENV,
     );
 
     expect(result.fallbackReason).toBeUndefined();
     expect(mockExtractOpportunity).toHaveBeenCalledWith(
       "Pasted text: Frontend Engineering Intern at Acme Labs",
+      expect.objectContaining({ env: expect.any(Object) }),
     );
     expect(result.values?.title).toBe("Frontend Engineering Intern");
     expect(result.values?.sourceText).toBe(
@@ -344,6 +383,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.fallbackReason).toContain("The model took too long to answer.");
@@ -357,6 +397,7 @@ describe("AI import with the flag on", () => {
       const allowed = await startImportAction(
         {},
         draftForm({ sourceUrl: `${SOURCE_URL}?n=${i}` }),
+        TEST_ENV,
       );
       expect(allowed.fallbackReason).toBeUndefined();
     }
@@ -364,6 +405,7 @@ describe("AI import with the flag on", () => {
     const blocked = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(blocked.fallbackReason).toContain("Too many AI imports");
@@ -378,6 +420,7 @@ describe("AI import with the flag on", () => {
     const result = await startImportAction(
       {},
       draftForm({ sourceUrl: SOURCE_URL }),
+      TEST_ENV,
     );
 
     expect(result.error).toBe("Please sign in to continue.");
@@ -490,6 +533,15 @@ describe("buildImportReview", () => {
     expect(review.values.deadlineTimezone).toBe("Asia/Kolkata");
     expect(review.fields.deadlineTimezone?.status).toBe("empty");
   });
+
+  it("flags an impossible ISO date that the extraction step passed through", () => {
+    // The extraction step only checks the format, so 2026-02-30 reaches the
+    // review. The review must clear it and mark it needs check.
+    const review = reviewWith({ fields: { deadline: "2026-02-30" } });
+    expect(review.values.deadline).toBe("");
+    expect(review.fields.deadline?.status).toBe("needs check");
+    expect(review.fields.deadline?.note).toContain("did not pass the form checks");
+  });
 });
 
 describe("import review UI", () => {
@@ -529,17 +581,29 @@ describe("import review UI", () => {
   });
 
   it("shows the privacy note on the import page when AI is enabled", () => {
+    const previous = process.env.AI_EXTRACTION_ENABLED;
     process.env.AI_EXTRACTION_ENABLED = "true";
-    const html = renderToStaticMarkup(React.createElement(ImportOpportunityPage));
-    expect(html).toContain("AI extraction is enabled");
-    expect(html).toContain("We send only the page text to the model.");
+    try {
+      const html = renderToStaticMarkup(React.createElement(ImportOpportunityPage));
+      expect(html).toContain("AI extraction is enabled");
+      expect(html).toContain("We send only the page text to the model.");
+    } finally {
+      if (previous === undefined) delete process.env.AI_EXTRACTION_ENABLED;
+      else process.env.AI_EXTRACTION_ENABLED = previous;
+    }
   });
 
   it("keeps the old note on the import page when AI is off", () => {
+    const previous = process.env.AI_EXTRACTION_ENABLED;
     delete process.env.AI_EXTRACTION_ENABLED;
-    const html = renderToStaticMarkup(React.createElement(ImportOpportunityPage));
-    expect(html).toContain("AI extraction is not enabled yet");
-    expect(html).not.toContain("We send only the page text to the model.");
+    try {
+      const html = renderToStaticMarkup(React.createElement(ImportOpportunityPage));
+      expect(html).toContain("AI extraction is not enabled yet");
+      expect(html).not.toContain("We send only the page text to the model.");
+    } finally {
+      if (previous === undefined) delete process.env.AI_EXTRACTION_ENABLED;
+      else process.env.AI_EXTRACTION_ENABLED = previous;
+    }
   });
 
   it("uses the existing createOpportunity action as the only save path", () => {
