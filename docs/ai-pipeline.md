@@ -1,10 +1,10 @@
-# AI Pipeline (Planned)
+# AI Pipeline
 
-**Status: not implemented.** This document describes the intended design. No LLM call, API key, or extraction code exists in the repository today. The current import flow only hands a link and pasted text to the manual form.
+**Status: implemented.** This document describes the current import flow. The import action sends page text to a model, validates the answer with a strict JSON schema and Zod, and pre-fills the manual review form with per-field status, quotes, and confidence. Nothing is saved until the user submits the form.
 
 ## Goal
 
-Paste a link to an internship, job, hackathon, or competition. The app proposes structured fields. The user reviews and confirms. This matches the repository description: "Paste a link, get structured deadlines, eligibility, and fit scores."
+Paste a link to an internship, job, hackathon, or competition, or paste the posting text directly. The app proposes structured fields. The user reviews the quotes, confidence levels, and any flagged fields, then confirms. This matches the repository description: "Paste a link, get structured deadlines, eligibility, and fit scores."
 
 ## Non-Goals
 
@@ -67,7 +67,9 @@ POST /opportunities/import  (Server Action, replaces the GET form)
 
 - Pre-fill the create form. Mark each field as `extracted`, `empty`, or `needs check`.
 - Show the quote under each extracted field.
-- Show the model name and version, so a user can see what filled the form.
+- Show the model confidence level next to each field: `high`, `medium`, or `low`.
+- Show the model name, so a user can see what filled the form.
+- Confidence comes from the model answer. The UI only displays it. A field with no quote does not show a confidence badge.
 
 ### 7. Save
 
@@ -96,10 +98,13 @@ The fit score is a later step, and it must be explainable:
 
 ## Configuration and Cost
 
-- `AI_EXTRACTION_ENABLED` — not yet wired. When off, the import page keeps today's manual handoff behavior.
-- `AI_PROVIDER_API_KEY` — server-side only. Add the name to `.env.example`, never the value.
+- `AI_EXTRACTION_ENABLED` — off by default. When off, the import page keeps the manual handoff behavior and does not call the model.
+- `GEMINI_API_KEY` — server-side only. When `AI_EXTRACTION_ENABLED=true` but this key is empty, the import action skips the fetch and the model call and shows a quiet notice on the review form.
+- `AI_PROVIDER_API_KEY` — server-side only. Use this key for any OpenAI-compatible provider, or use `GEMINI_API_KEY` for the Gemini OpenAI-compatible endpoint.
+- `AI_MODEL` — model name for the provider adapter.
+- `AI_PROVIDER_BASE_URL` — optional base URL for the provider adapter. Defaults to the OpenAI API, or to the Gemini endpoint when only `GEMINI_API_KEY` is set.
 - Log the token count and the result per request, so cost is visible.
-- Rate limit per IP before authentication exists.
+- Rate limit per user session before authentication exists.
 
 ## Privacy
 
@@ -107,10 +112,12 @@ The fit score is a later step, and it must be explainable:
 - Do not store fetched pages. Store the fields and the evidence quotes only.
 - Never log full model input at info level.
 
-## Tests to Add With the Code
+## Tests That Cover the Flow
 
-- Schema validation of a good, a partial, and a bad model answer.
-- Fetch failure, timeout, and non-HTML content type.
-- Duplicate `sourceUrl` opens the existing record.
-- Import page works with `AI_EXTRACTION_ENABLED=false`.
-- No record is written until the user submits.
+- Schema validation of a good, a partial, and a bad model answer (`tests/extract-opportunity.test.ts`, `tests/extraction-schema.test.ts`).
+- Fetch failure, timeout, and non-HTML content type (`tests/fetch-page.test.ts`).
+- Duplicate `sourceUrl` opens the existing record (`tests/import-ai.test.ts`).
+- Import page works with `AI_EXTRACTION_ENABLED=false` (`tests/import-ai.test.ts`).
+- AI key missing: skip fetch and model, show a quiet notice, no throw (`tests/import-ai.test.ts`).
+- End-to-end import flow with mocked fetch and model: valid JSON pre-fills fields, quotes, and confidence; page timeout, model timeout, malformed JSON, wrong JSON shape, and invalid URLs all fall back to the manual form without throwing (`tests/import-e2e.test.ts`).
+- No record is written until the user submits (`tests/import-ai.test.ts`, `tests/import-e2e.test.ts`).
