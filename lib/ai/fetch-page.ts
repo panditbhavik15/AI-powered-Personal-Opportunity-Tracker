@@ -8,6 +8,7 @@
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { extractText } from "@/lib/ai/extract-text";
 import { isSafeHttpUrl } from "@/lib/validators/opportunity";
 
 export const FETCH_TIMEOUT_MS = 8000;
@@ -234,13 +235,12 @@ async function safeFetch(
     return { ok: false, result: blocked };
   }
   const fetchImpl = options.fetchImpl ?? fetch;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? FETCH_TIMEOUT_MS);
+  const signal = AbortSignal.timeout(options.timeoutMs ?? FETCH_TIMEOUT_MS);
   try {
     const response = await fetchImpl(url.toString(), {
       method: "GET",
       redirect: "manual",
-      signal: controller.signal,
+      signal,
       headers: { "user-agent": USER_AGENT, accept },
     });
     if (response.status >= 300 && response.status < 400) {
@@ -286,8 +286,6 @@ async function safeFetch(
         ? { ok: false, reason: "timeout", message: "The page took too long to load." }
         : { ok: false, reason: "network-error", message: "Could not load the page." },
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -394,4 +392,21 @@ export async function fetchPage(
   }
 
   return { ok: false, reason: "too-many-redirects", message: "The page redirects too many times." };
+}
+
+/**
+ * Fetches a URL and returns clean page text, capped at 12,000 characters.
+ * Returns null on any failure (403/404, non-HTML content type, timeout, and
+ * so on) so the UI can fall back to manual entry.
+ */
+export async function fetchPageText(
+  rawUrl: string,
+  options: FetchPageOptions = {},
+): Promise<string | null> {
+  const result = await fetchPage(rawUrl, options);
+  if (!result.ok) {
+    return null;
+  }
+  const clean = extractText(result.text, result.contentType).text;
+  return clean ? clean : null;
 }

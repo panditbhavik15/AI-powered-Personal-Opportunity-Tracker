@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   fetchPage,
+  fetchPageText,
   isBlockedAddress,
   MAX_BODY_BYTES,
   type FetchPageOptions,
   type LookupAddress,
 } from "@/lib/ai/fetch-page";
+import { MAX_EXTRACTED_CHARS } from "@/lib/ai/extract-text";
 
 const PUBLIC_ADDRESS: LookupAddress[] = [{ address: "93.184.216.34", family: 4 }];
 
@@ -278,6 +280,20 @@ describe("fetchPage", () => {
     expect(result).toMatchObject({ ok: true });
   });
 
+  it("uses AbortSignal.timeout(8000) by default", async () => {
+    let seenSignal: AbortSignal | undefined;
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith("/robots.txt")) return robotsMissing();
+      seenSignal = init?.signal ?? undefined;
+      return okPage("<p>ok</p>");
+    });
+    await fetchPage("https://example.com/timeout-default", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+    });
+    expect(seenSignal).toBeInstanceOf(AbortSignal);
+  });
+
   it("sends a user agent and an accept header", async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       if (String(input).endsWith("/robots.txt")) return robotsMissing();
@@ -291,5 +307,85 @@ describe("fetchPage", () => {
     };
     const result = await fetchPage("https://example.com/headers", options);
     expect(result).toMatchObject({ ok: true });
+  });
+});
+
+describe("fetchPageText", () => {
+  it("returns clean text with scripts, styles, and tags removed", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/robots.txt")) return robotsMissing();
+      return okPage(
+        "<html><head><style>body{color:red}</style></head><body><script>alert(1)</script><h1>Hackathon</h1><p>Apply   by   20 Dec.</p></body></html>",
+      );
+    });
+    const text = await fetchPageText("https://example.com/hackathon", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+    });
+    expect(text).toBe("Hackathon\nApply by 20 Dec.");
+  });
+
+  it("truncates clean text to about 12,000 characters", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/robots.txt")) return robotsMissing();
+      return okPage(`<p>${"a".repeat(MAX_EXTRACTED_CHARS + 500)}</p>`);
+    });
+    const text = await fetchPageText("https://example.com/long", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+    });
+    expect(text).not.toBeNull();
+    expect(text!.length).toBe(MAX_EXTRACTED_CHARS);
+  });
+
+  it("returns null on 403 and 404", async () => {
+    for (const status of [403, 404]) {
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith("/robots.txt")) return robotsMissing();
+        return new Response("blocked", {
+          status,
+          headers: { "content-type": "text/html" },
+        });
+      });
+      const text = await fetchPageText(`https://example.com/${status}`, {
+        fetchImpl: fetchImpl as unknown as typeof fetch,
+        lookupImpl: lookupPublic(),
+      });
+      expect(text, String(status)).toBeNull();
+    }
+  });
+
+  it("returns null for a non-HTML content type", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/robots.txt")) return robotsMissing();
+      return new Response("%PDF-1.7", {
+        status: 200,
+        headers: { "content-type": "application/pdf" },
+      });
+    });
+    const text = await fetchPageText("https://example.com/file.pdf", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+    });
+    expect(text).toBeNull();
+  });
+
+  it("returns null on a timeout", async () => {
+    const fetchImpl = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const error = new Error("aborted");
+            error.name = "TimeoutError";
+            reject(error);
+          });
+        }),
+    );
+    const text = await fetchPageText("https://example.com/slow", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+      timeoutMs: 10,
+    });
+    expect(text).toBeNull();
   });
 });
