@@ -2,7 +2,7 @@
 // Licensed under the Apache License, Version 2.0
 
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -11,6 +11,8 @@ export default defineConfig({
     seed: "tsx scripts/seed.ts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // Empty when absent, so `prisma generate` works without a database.
+    // Commands that open a connection (migrate, db seed) need DATABASE_URL.
+    url: process.env.DATABASE_URL ?? "",
   },
 });
