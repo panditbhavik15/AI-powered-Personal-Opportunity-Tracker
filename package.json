@@ -10,6 +10,8 @@
     "test:upgrade": "bash scripts/test-upgrade-path.sh",
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
+    "docker:up": "docker compose --profile full up -d --build",
+    "docker:down": "docker compose --profile full down",
     "db:seed": "prisma db seed"
   },
   "dependencies": {

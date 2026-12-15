@@ -94,6 +94,22 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 
    Open [http://localhost:3000](http://localhost:3000) and sign in. To use another MySQL server, change `DATABASE_URL` in `.env`.
 
+### Run the whole app in Docker
+
+`docker compose up -d` starts only MySQL. To build and run the app and MySQL together:
+
+1. Set `AUTH_SECRET` in `.env` (see step 3 above).
+2. Optional: seed the demo data into the container database with `npm run db:seed`, using `DATABASE_URL="mysql://root:root@127.0.0.1:3306/opportunityos"`.
+3. Start the stack:
+
+   ```bash
+   docker compose --profile full up -d --build
+   ```
+
+   The app container runs `prisma migrate deploy` on start, then serves the app on [http://localhost:3000](http://localhost:3000).
+
+Stop it with `docker compose --profile full down` (or `npm run docker:down`). The Dockerfile is `Dockerfile`.
+
 ## Scripts
 
 - `npm run dev` — Start the Next.js development server
@@ -102,13 +118,15 @@ The design notes live in [docs/ai-pipeline.md](docs/ai-pipeline.md). No LLM code
 - `npm test` — Run the Vitest unit and regression suites in `tests/`
 - `npm run db:up` — Start the MySQL 8.4 container in the background
 - `npm run db:down` — Stop the MySQL container
+- `npm run docker:up` — Build and start the app and MySQL containers together
+- `npm run docker:down` — Stop the app and MySQL containers
 - `npm run db:seed` — Create the demo account and three sample opportunities
 - `npm run test:upgrade` — Reproduce the manual upgrade path against a database
 
 ## Project Structure
 
 - `.github/workflows/` — GitHub Actions CI (`typescript.yml`, `cross-language.yml`)
-- `docker-compose.yml` — MySQL 8.4 for local development
+- `Dockerfile` and `docker-compose.yml` — App image and MySQL 8.4 for local development
 - `.nvmrc` — Node.js version for local development and CI
 - `app/` — Next.js App Router pages, layouts, boundaries, and `manifest.ts`
 - `components/` — Shared UI and form components

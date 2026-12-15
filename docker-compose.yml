@@ -17,5 +17,23 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
 
+  app:
+    build: .
+    container_name: opportunityos-app
+    restart: unless-stopped
+    profiles: ["full"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "mysql://root:root@mysql:3306/opportunityos"
+      AUTH_SECRET: "${AUTH_SECRET:?Set AUTH_SECRET in .env. Generate it with: openssl rand -base64 32}"
+      AI_EXTRACTION_ENABLED: "${AI_EXTRACTION_ENABLED:-false}"
+      AI_PROVIDER_API_KEY: "${AI_PROVIDER_API_KEY:-}"
+      AI_MODEL: "${AI_MODEL:-}"
+      AI_PROVIDER_BASE_URL: "${AI_PROVIDER_BASE_URL:-}"
+    ports:
+      - "127.0.0.1:3000:3000"
+
 volumes:
   mysql-data:
