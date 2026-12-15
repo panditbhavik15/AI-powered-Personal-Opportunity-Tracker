@@ -5,14 +5,32 @@
 // Run with: npm run db:seed
 // Safe to run more than once: records are matched on email and sourceUrl.
 
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
 import bcrypt from "bcryptjs";
+import { PrismaClient } from "../lib/generated/prisma/client";
+import { createPrismaAdapter } from "../lib/prisma-adapter";
 
 const DEMO_EMAIL = "demo@opportunityos.local";
 const DEMO_PASSWORD = "demo1234";
 const DAY = 24 * 60 * 60 * 1000;
 
-const samples = [
+interface Sample {
+  title: string;
+  organization: string;
+  category: "INTERNSHIP" | "JOB" | "HACKATHON" | "COMPETITION";
+  sourceUrl: string;
+  deadline: Date;
+  deadlineTimezone: string;
+  location: string;
+  isRemote: boolean;
+  stipendOrPrize: string;
+  eligibility: string;
+  requiredDocuments: string[];
+  status: "DISCOVERED" | "SAVING" | "APPLIED" | "INTERVIEWING" | "OFFER" | "REJECTED" | "CLOSED";
+  notes: string;
+}
+
+const samples: Sample[] = [
   {
     title: "Frontend Engineering Intern",
     organization: "Acme Labs",
@@ -67,7 +85,7 @@ async function main() {
     return;
   }
 
-  const db = new PrismaClient();
+  const db = new PrismaClient({ adapter: createPrismaAdapter() });
 
   try {
     const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);

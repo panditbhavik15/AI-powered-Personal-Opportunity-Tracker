@@ -7,8 +7,8 @@ OpportunityOS uses the following open-source packages. Each is used under its ow
 | next | ^16.5.1 | MIT |
 | react | ^19.3.1 | MIT |
 | react-dom | ^19.3.1 | MIT |
-| @prisma/client | ^6.19.3 | Apache-2.0 |
-| prisma | ^6.19.3 | Apache-2.0 |
+| @prisma/client | ^7.10.1 | Apache-2.0 |
+| prisma | ^7.10.1 | Apache-2.0 |
 | zod | ^4.6.7 | MIT |
 | bcryptjs | ^3.0.3 | MIT |
 | jose | ^6.3.1 | MIT |

@@ -11,7 +11,7 @@ OpportunityOS is a single Next.js (App Router) application. Pages and server act
 | Language | TypeScript | `typescript` ^7.0.2 |
 | Styling | Tailwind CSS v4 | `tailwindcss` ^4.3.5 |
 | Database | MySQL | — |
-| ORM | Prisma | `@prisma/client` ^6.19.3 |
+| ORM | Prisma | `@prisma/client` ^7.10.1 |
 | Validation | Zod | `zod` ^4.6.7 |
 | Tests | Vitest | `vitest` ^5.1.2 |
 

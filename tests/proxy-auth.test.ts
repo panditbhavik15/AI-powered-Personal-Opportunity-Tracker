@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mockFindUnique = vi.fn();
 
-vi.mock("@prisma/client", () => {
+vi.mock("@/lib/generated/prisma/client", () => {
   class PrismaClient {
     opportunity = { findUnique: mockFindUnique };
   }

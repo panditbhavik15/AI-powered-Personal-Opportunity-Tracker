@@ -1,12 +1,14 @@
 // OpportunityOS — Copyright 2026 panditbhavik15
 // Licensed under the Apache License, Version 2.0
 
-// Checks the rows that scripts/seed.mjs must create.
+// Checks the rows that scripts/seed.ts must create.
 // Run after `npx prisma migrate deploy` and `npm run db:seed`.
 // Exits with code 1 and lists every problem it finds.
 
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
 import bcrypt from "bcryptjs";
+import { PrismaClient } from "../lib/generated/prisma/client";
+import { createPrismaAdapter } from "../lib/prisma-adapter";
 
 const DEMO_EMAIL = "demo@opportunityos.local";
 const DEMO_PASSWORD = "demo1234";
@@ -18,8 +20,8 @@ const EXPECTED_URLS = [
   "https://example.com/jobs/data-analyst-2026",
 ];
 
-const problems = [];
-const db = new PrismaClient();
+const problems: string[] = [];
+const db = new PrismaClient({ adapter: createPrismaAdapter() });
 
 try {
   const user = await db.user.findUnique({
@@ -48,9 +50,9 @@ try {
     }
 
     const now = Date.now();
-    const expired = withDeadline.filter((row) => row.deadline.getTime() < now).length;
+    const expired = withDeadline.filter((row) => row.deadline!.getTime() < now).length;
     const closingSoon = withDeadline.filter((row) => {
-      const diff = row.deadline.getTime() - now;
+      const diff = row.deadline!.getTime() - now;
       return diff >= 0 && diff <= 7 * DAY;
     }).length;
 

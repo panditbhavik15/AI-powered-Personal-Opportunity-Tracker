@@ -102,7 +102,7 @@ jobs:
           npm run db:seed
 
       - name: Check seeded rows
-        run: node scripts/check-seed.mjs
+        run: npx tsx scripts/check-seed.ts
 
   integration-gate:
     needs: [typescript, seed-check]

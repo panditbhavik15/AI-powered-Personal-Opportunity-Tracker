@@ -112,7 +112,7 @@ TypeError: Invalid option : option
 
 The audit suggests upgrading `prisma` to a major version. That change is breaking and has not been tested here.
 
-**Status:** Not fixed. Tried on 15 Dec 2026: `prisma@7.10.1` and `@prisma/client@7.10.1` fail `prisma generate` because Prisma 7 rejects `url = env(...)` in the datasource block and needs a `prisma.config.ts` and the new client generator. That migration touches the schema, the client import in `lib/db.ts` and `proxy.ts`, and the test setup, so it is outside Phase 1. Keep the current versions until a dedicated upgrade change.
+**Status:** Fixed on 15 Dec 2026. Upgraded to `prisma` and `@prisma/client` 7.10.1. The datasource URL moved to `prisma.config.ts`, the client is generated to `lib/generated/prisma` (gitignored) with the `prisma-client` generator, and `lib/prisma-adapter.ts` uses `@prisma/adapter-mariadb` for the MySQL connection. `scripts/seed.ts` and `scripts/check-seed.ts` replace the `.mjs` scripts and run with `tsx`. `npm audit` reports no high findings after the upgrade.
 
 ## Known gaps in verification
 

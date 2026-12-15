@@ -3,7 +3,7 @@
 // OpportunityOS — Copyright 2026 panditbhavik15
 // Licensed under the Apache License, Version 2.0
 
-import { Prisma } from "@prisma/client";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";

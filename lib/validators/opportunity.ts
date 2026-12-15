@@ -1,7 +1,7 @@
 // OpportunityOS — Copyright 2026 panditbhavik15
 // Licensed under the Apache License, Version 2.0
 
-import type { Category, OpportunityStatus } from "@prisma/client";
+import type { Category, OpportunityStatus } from "@/lib/generated/prisma/enums";
 import { z } from "zod";
 import { isValidTimeZone, zonedDateTimeLocalToUtc } from "@/lib/deadline";
 
