@@ -58,9 +58,9 @@ POST /opportunities/import  (Server Action, replaces the GET form)
 
 ### 5. Validation
 
-- Parse with Zod. Reuse the same rules as the manual form, so an extracted record cannot be less valid than a typed one.
+- The extraction step checks the model answer against a strict JSON schema (`lib/ai/extraction-schema.ts`) and only light deadline format checking: a deadline must look like `YYYY-MM-DD` or `YYYY-MM-DDTHH:mm`. It does not convert to UTC and does not re-run the manual form schema.
+- The review builder (`lib/ai/import-review.ts`) owns the full form-side validation. It converts the deadline with `zonedDateTimeLocalToUtc`, runs the shared Zod schema (`lib/validators/opportunity.ts`), and clears any value that fails a rule (for example an impossible date such as `2026-02-30`, or a category outside the four allowed values). Cleared values are marked "needs check".
 - `category` must be one of `INTERNSHIP`, `JOB`, `HACKATHON`, `COMPETITION`.
-- `deadline` must parse. An unclear date is dropped and flagged, never guessed.
 - `sourceUrl` stays unique. A duplicate URL opens the existing record instead of a new one.
 
 ### 6. Review UI
@@ -98,13 +98,12 @@ The fit score is a later step, and it must be explainable:
 
 ## Configuration and Cost
 
-- `AI_EXTRACTION_ENABLED` — off by default. When off, the import page keeps the manual handoff behavior and does not call the model.
-- `GEMINI_API_KEY` — server-side only. When `AI_EXTRACTION_ENABLED=true` but this key is empty, the import action skips the fetch and the model call and shows a quiet notice on the review form.
-- `AI_PROVIDER_API_KEY` — server-side only. Use this key for any OpenAI-compatible provider, or use `GEMINI_API_KEY` for the Gemini OpenAI-compatible endpoint.
-- `AI_MODEL` — model name for the provider adapter.
-- `AI_PROVIDER_BASE_URL` — optional base URL for the provider adapter. Defaults to the OpenAI API, or to the Gemini endpoint when only `GEMINI_API_KEY` is set.
+- `AI_EXTRACTION_ENABLED` — off by default. Set to `true` to enable the import flow and the review UI. When off, the import page keeps the manual handoff and does not call the model.
+- `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY` — server-side only. Either key enables the extraction step. When `AI_EXTRACTION_ENABLED=true` but neither key is set, the import action skips the fetch and the model call and shows a quiet notice on the review form. The notice is key-agnostic because the provider accepts more than one key.
+- `AI_MODEL` — model name for the OpenAI-compatible provider adapter. Required when extraction is enabled.
+- `AI_PROVIDER_BASE_URL` — optional base URL for the provider adapter. Defaults to the OpenAI API, or to the Gemini OpenAI-compatible endpoint when only `GEMINI_API_KEY` is set.
 - Log the token count and the result per request, so cost is visible.
-- Rate limit per user session before authentication exists.
+- Rate limit per user: 5 AI imports per 10 minutes.
 
 ## Privacy
 
@@ -114,10 +113,18 @@ The fit score is a later step, and it must be explainable:
 
 ## Tests That Cover the Flow
 
-- Schema validation of a good, a partial, and a bad model answer (`tests/extract-opportunity.test.ts`, `tests/extraction-schema.test.ts`).
-- Fetch failure, timeout, and non-HTML content type (`tests/fetch-page.test.ts`).
-- Duplicate `sourceUrl` opens the existing record (`tests/import-ai.test.ts`).
-- Import page works with `AI_EXTRACTION_ENABLED=false` (`tests/import-ai.test.ts`).
-- AI key missing: skip fetch and model, show a quiet notice, no throw (`tests/import-ai.test.ts`).
-- End-to-end import flow with mocked fetch and model: valid JSON pre-fills fields, quotes, and confidence; page timeout, model timeout, malformed JSON, wrong JSON shape, and invalid URLs all fall back to the manual form without throwing (`tests/import-e2e.test.ts`).
+- Extraction step: good, partial, and bad model answers; empty text; retry on invalid JSON and on a schema error; no retry on provider timeout, rate limit, or config error; code-fence wrapping; text cap; empty fields stay empty; fields without evidence are dropped; a deadline that does not look like ISO is dropped and never guessed; spaces instead of the `T` separator are dropped (`tests/extract-opportunity.test.ts`, `tests/extraction-schema.test.ts`).
+- Fetch failure, timeout, blocked address, robots.txt, non-HTML content type, and size cap (`tests/fetch-page.test.ts`).
+- Import review builder: per-field status and evidence, date-only deadlines marked needs check with 23:59, invalid deadlines cleared, bad values cleared by the shared Zod schema, empty fields marked empty, default timezone marked empty when the page gave no zone, and impossible ISO dates such as `2026-02-30` flagged (`tests/import-ai.test.ts`).
+- Feature flag: `isAiExtractionEnabled` and `isAiKeyConfigured` accept an explicit env object; `isAiKeyConfigured` accepts either `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY`; when no key is configured the import action shows the quiet notice and skips fetch and model (`tests/import-ai.test.ts`, `tests/import-e2e.test.ts`).
+- Duplicate `sourceUrl` opens the existing record and skips fetch and model (`tests/import-ai.test.ts`, `tests/import-e2e.test.ts`).
+- Import page works with `AI_EXTRACTION_ENABLED=false` and keeps the manual handoff (`tests/import-ai.test.ts`).
+- End-to-end import flow with mocked fetch and model: valid JSON pre-fills fields, quotes, and per-field confidence; page timeout, model timeout, malformed JSON, wrong JSON shape, and invalid URLs all fall back to the manual form without throwing; pasted text works when no URL is given (`tests/import-e2e.test.ts`).
+- Quiet-notice path and feature-flag-off path return before any fetch or model call (`tests/import-e2e.test.ts`).
 - No record is written until the user submits (`tests/import-ai.test.ts`, `tests/import-e2e.test.ts`).
+
+## Confidence Badges
+
+- Each extracted field shows a status (`Extracted`, `No value found`, `Needs check`) and, when the model returned a quote, a confidence level (`High`, `Medium`, `Low`).
+- Confidence comes from the model answer, per field, through `evidence[field].confidence`. The extraction result no longer carries a separate top-level `confidence` field; the review builds each field's confidence from the evidence.
+- A field with no quote shows no confidence badge.
