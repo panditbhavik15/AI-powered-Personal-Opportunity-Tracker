@@ -27,7 +27,11 @@ import {
   extractProfileFormInput,
   profileSchema,
 } from "@/lib/validators/profile";
-import { ProviderError, type ProviderResponse } from "@/lib/ai/provider";
+import {
+  ProviderError,
+  type ProviderRequest,
+  type ProviderResponse,
+} from "@/lib/ai/provider";
 
 function pdfBytes(extra = "1.4"): Uint8Array {
   return new TextEncoder().encode(`%PDF-${extra}\n1 0 obj\n<<>>\nendobj\n%%EOF\n`);
@@ -236,6 +240,38 @@ describe("resume AI schema and extraction", () => {
     }
     expect(logs[0]).toMatchObject({ outcome: "success", model: "test-model" });
     expect(JSON.stringify(logs)).not.toContain("Jane Doe");
+  });
+
+  it("requests provider-native JSON Schema output only when opted in", async () => {
+    const complete = vi.fn(
+      async (_request: ProviderRequest): Promise<ProviderResponse> => ({
+        content: JSON.stringify(validResumeData()),
+        model: "test-model",
+      }),
+    );
+    await extractResumeProfile("Resume text", {
+      env: { NODE_ENV: "test", AI_STRUCTURED_OUTPUT: "true" } as NodeJS.ProcessEnv,
+      complete,
+      log: () => undefined,
+    });
+    const request = complete.mock.calls[0][0];
+    expect(request.responseFormat).toMatchObject({
+      type: "json_schema",
+      json_schema: { name: "resume_profile", strict: true },
+    });
+
+    const plain = vi.fn(
+      async (_request: ProviderRequest): Promise<ProviderResponse> => ({
+        content: JSON.stringify(validResumeData()),
+        model: "test-model",
+      }),
+    );
+    await extractResumeProfile("Resume text", {
+      env: { NODE_ENV: "test" } as NodeJS.ProcessEnv,
+      complete: plain,
+      log: () => undefined,
+    });
+    expect(plain.mock.calls[0][0].responseFormat).toBeUndefined();
   });
 
   it("retries once on invalid JSON and on schema errors, then fails typed", async () => {

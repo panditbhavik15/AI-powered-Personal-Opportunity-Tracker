@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { ApplicationPanel } from "@/components/application-panel";
 import { DeleteOpportunityButton } from "@/components/delete-opportunity-button";
 import { EligibilityPanel } from "@/components/eligibility-panel";
+import { FitSummaryPanel } from "@/components/fit-summary-panel";
 import { LocalizedDate } from "@/components/localized-date";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { RecommendationPanel } from "@/components/recommendation-panel";
@@ -24,7 +25,9 @@ import {
 import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
 import { computeFitScore, profileFromRecord } from "@/lib/fit-score";
 import { evaluateEligibility } from "@/lib/eligibility";
-import { profileIntelligenceFromRecord } from "@/lib/profile";
+import { hasIntelligenceProfileData, profileIntelligenceFromRecord } from "@/lib/profile";
+import { computeFitSummaryCacheKey } from "@/lib/ai/fit-summary";
+import { isAiExtractionEnabled, isAiKeyConfigured } from "@/lib/ai/import-review";
 import { computeRecommendation } from "@/lib/recommendation";
 import { analyzeSkillGap } from "@/lib/skill-gap";
 
@@ -100,6 +103,25 @@ export default async function OpportunityDetailPage({
     opportunity,
   );
   const intelligenceProfile = profileIntelligenceFromRecord(profile);
+  const hasProfileData =
+    intelligenceProfile !== null && hasIntelligenceProfileData(intelligenceProfile);
+  const fitSummaryCacheKey =
+    intelligenceProfile && hasProfileData
+      ? computeFitSummaryCacheKey(intelligenceProfile, opportunity)
+      : null;
+  const cachedFitSummary =
+    opportunity.aiFitSummary &&
+    fitSummaryCacheKey &&
+    opportunity.aiFitSummaryCacheKey === fitSummaryCacheKey
+      ? {
+          summary: opportunity.aiFitSummary,
+          model: opportunity.aiFitSummaryModel,
+          generatedAt: opportunity.aiFitSummaryGeneratedAt
+            ? opportunity.aiFitSummaryGeneratedAt.toISOString()
+            : null,
+        }
+      : null;
+  const aiSummaryAvailable = isAiExtractionEnabled() && isAiKeyConfigured();
   const eligibility = evaluateEligibility(intelligenceProfile, opportunity.eligibility);
   const skillGap = analyzeSkillGap(intelligenceProfile, {
     title: opportunity.title,
@@ -380,6 +402,13 @@ export default async function OpportunityDetailPage({
               </p>
             )}
           </section>
+
+          <FitSummaryPanel
+            opportunityId={opportunity.id}
+            initialSummary={cachedFitSummary}
+            hasProfile={hasProfileData}
+            aiAvailable={aiSummaryAvailable}
+          />
 
           <section
             aria-labelledby="status-actions-heading"

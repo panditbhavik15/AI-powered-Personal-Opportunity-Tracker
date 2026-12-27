@@ -72,7 +72,9 @@ Known rendering defects that bypass these boundaries are listed in [Known Issues
 - External links are rendered only for `http:` and `https:` URLs, with `rel="noopener noreferrer"`. Other schemes are shown as plain text.
 - All Server Action inputs are validated with Zod before reaching Prisma.
 - Prisma parameterizes queries. The application does not build raw SQL.
-- There is no authentication or authorization layer. Every route and every action is available to anyone who can reach the server (see KI-3).
+- Every route and Server Action except `/login`, `/setup`, `/privacy`, `/terms`, static assets, and the self-authenticating cron endpoint `/api/reminders/deadlines` requires a signed-in session. Data reads and writes are scoped to the signed-in user. The cron endpoint requires `Authorization: Bearer <CRON_SECRET>` and returns `503` until it is configured.
+- The page fetcher resolves DNS, blocks private/loopback/link-local/reserved addresses, and pins the connection to the checked address. See [AI Pipeline](ai-pipeline.md).
+- AI calls are server-only and use server-side keys; optional fit summaries and deadline reminders are off unless configured.
 
 ## Build and deployment
 

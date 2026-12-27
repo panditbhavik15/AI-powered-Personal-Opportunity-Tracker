@@ -5,6 +5,7 @@
 // Pure server code: no database writes and no UI work. Any failure returns a
 // typed result so the caller can fall back to the manual form.
 
+import { z } from "zod";
 import { isValidTimeZone } from "@/lib/deadline";
 import {
   type CategoryValue,
@@ -12,11 +13,13 @@ import {
 import { extractionAnswerSchema, type Confidence, type ExtractionAnswer } from "./extraction-schema";
 import {
   callProvider,
+  isJsonSchemaOutputEnabled,
   ProviderError,
   type ChatMessage,
   type ProviderFailureReason,
   type ProviderRequest,
   type ProviderResponse,
+  type ProviderResponseFormat,
   type ProviderUsage,
 } from "./provider";
 
@@ -118,6 +121,22 @@ Rules:
 export function buildUserPrompt(text: string, limit: number = MAX_MODEL_TEXT_CHARS): string {
   const trimmed = text.slice(0, Math.max(1, limit));
   return `Extract the opportunity details from the page text between the triple quotes.\n\n"""\n${trimmed}\n"""`;
+}
+
+const EXTRACTION_JSON_SCHEMA = z.toJSONSchema(extractionAnswerSchema) as Record<string, unknown>;
+
+function extractionResponseFormat(
+  env: NodeJS.ProcessEnv,
+): ProviderResponseFormat | undefined {
+  if (!isJsonSchemaOutputEnabled(env)) return undefined;
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "opportunity_extraction",
+      strict: true,
+      schema: EXTRACTION_JSON_SCHEMA,
+    },
+  };
 }
 
 function defaultLog(event: ExtractionLogEvent): void {
@@ -316,12 +335,17 @@ export async function extractOpportunity(
   ];
 
   let lastFailure: ExtractFailure | null = null;
+  const responseFormat = extractionResponseFormat(options.env);
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const startedAt = now();
     let response: ProviderResponse;
     try {
-      response = await complete({ messages: [...messages], temperature: 0 });
+      response = await complete({
+        messages: [...messages],
+        temperature: 0,
+        ...(responseFormat ? { responseFormat } : {}),
+      });
     } catch (error) {
       const reason: ProviderFailureReason = error instanceof ProviderError ? error.reason : "network-error";
       const message = error instanceof ProviderError ? error.message : "The model call failed.";

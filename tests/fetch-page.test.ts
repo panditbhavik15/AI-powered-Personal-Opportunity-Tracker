@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  createPinnedConnector,
   fetchPage,
   fetchPageText,
   isBlockedAddress,
@@ -51,6 +52,62 @@ describe("isBlockedAddress", () => {
     for (const address of ["93.184.216.34", "8.8.8.8", "172.32.0.1", "2606:2800:220:1:248:1893:25c8:1946"]) {
       expect(isBlockedAddress(address), address).toBe(false);
     }
+  });
+});
+
+describe("createPinnedConnector", () => {
+  it("connects to the checked address and keeps the original TLS hostname", () => {
+    const base = vi.fn(
+      (
+        _options: { hostname: string; protocol: string; servername?: string },
+        _callback: (...args: unknown[]) => void,
+      ) => undefined,
+    );
+    const connector = createPinnedConnector(
+      { address: "93.184.216.34", family: 4 },
+      base as unknown as Parameters<typeof createPinnedConnector>[1],
+    );
+    connector(
+      {
+        hostname: "example.com",
+        protocol: "https:",
+        port: "443",
+        servername: undefined,
+      } as unknown as Parameters<typeof connector>[0],
+      (() => undefined) as unknown as Parameters<typeof connector>[1],
+    );
+    expect(base).toHaveBeenCalledTimes(1);
+    expect(base.mock.calls[0][0]).toMatchObject({
+      hostname: "93.184.216.34",
+      protocol: "https:",
+      servername: "example.com",
+    });
+  });
+
+  it("keeps an existing TLS servername", () => {
+    const base = vi.fn(
+      (
+        _options: { hostname: string; protocol: string; servername?: string },
+        _callback: (...args: unknown[]) => void,
+      ) => undefined,
+    );
+    const connector = createPinnedConnector(
+      { address: "2606:2800:220:1:248:1893:25c8:1946", family: 6 },
+      base as unknown as Parameters<typeof createPinnedConnector>[1],
+    );
+    connector(
+      {
+        hostname: "example.com",
+        protocol: "https:",
+        port: "443",
+        servername: "www.example.com",
+      } as unknown as Parameters<typeof connector>[0],
+      (() => undefined) as unknown as Parameters<typeof connector>[1],
+    );
+    expect(base.mock.calls[0][0]).toMatchObject({
+      hostname: "2606:2800:220:1:248:1893:25c8:1946",
+      servername: "www.example.com",
+    });
   });
 });
 
@@ -109,10 +166,30 @@ describe("fetchPage", () => {
     });
     expect(result).toEqual({
       ok: true,
-      text: "<html><body><h1>Summer Internship</h1></body></html>",
+      text: "Summer Internship",
       contentType: "text/html",
       finalUrl: "https://example.com/internship",
+      truncated: false,
     });
+  });
+
+  it("sets the truncated flag when clean page text is capped", async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/robots.txt")) return robotsMissing();
+      return okPage(`<p>${"a".repeat(MAX_EXTRACTED_CHARS + 100)}</p>`);
+    });
+    const result = await fetchPage("https://example.com/long", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      lookupImpl: lookupPublic(),
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      truncated: true,
+      contentType: "text/html",
+    });
+    if (result.ok) {
+      expect(result.text).toHaveLength(MAX_EXTRACTED_CHARS);
+    }
   });
 
   it("accepts a plain text page", async () => {

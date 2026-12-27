@@ -41,8 +41,9 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 | `/setup` | One-time creation of the first account. Closes after that. |
 | `/opportunities` | Full list, sorted by deadline ascending with no-deadline items last. Filters by `category` and `status` through URL query parameters. Desktop table or card view; card layout on mobile. |
 | `/opportunities/new` | Create form. Accepts an optional `sourceUrl` query parameter to pre-fill the source URL. |
-| `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. When AI extraction is enabled, extracted fields are pre-filled for review before saving. |
-| `/opportunities/[id]` | Detail view with all fields, recommendation breakdown, eligibility check, skill gap and preparation plan, application panel, status selector, edit link, and two-step delete confirmation. |
+| `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. When AI extraction is enabled, extracted fields are pre-filled for review before saving. Links to batch import. |
+| `/opportunities/import/batch` | Paste up to five links, processed one by one into a review queue. Duplicates, invalid links, and failures are marked individually; nothing is saved until each opportunity is submitted. |
+| `/opportunities/[id]` | Detail view with all fields, recommendation breakdown, eligibility check, skill gap and preparation plan, application panel, status selector, optional cached AI fit summary, edit link, and two-step delete confirmation. |
 | `/opportunities/[id]/edit` | Edit form, pre-filled from the stored record. |
 | `/profile` | Extended profile: degree, college, graduation year, optional CGPA, skills, interests, career goals, location, remote preference, preferred categories, links, and resume details. |
 | `/resume` | PDF resume upload and AI-assisted profile draft review (requires AI to be enabled). |
@@ -71,7 +72,8 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 
 ## Current limits
 
-- AI resume parsing and import extraction are off by default and require server-side AI configuration.
-- Eligibility, skill-gap, recommendation, and application analytics are deterministic rule-based helpers over saved fields; they do not fetch live postings.
+- AI resume parsing, import extraction (single and batch), and fit summaries are off by default and require server-side AI configuration.
+- Eligibility, skill-gap, recommendation, fit score, and application analytics are deterministic rule-based helpers over saved fields; they do not fetch live postings. AI fit summaries are advisory text only.
+- Deadline reminder emails are optional and stay inactive until a cron secret and Resend email settings are configured. The endpoint is `/api/reminders/deadlines`.
 - Scanned or image-only PDF resumes cannot be parsed.
 - A few verification gaps and open items are listed in [Known Issues](known-issues.md).

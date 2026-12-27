@@ -7,6 +7,16 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const undiciFetchMock = vi.fn();
+
+vi.mock("undici", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("undici")>();
+  return {
+    ...actual,
+    fetch: (...args: unknown[]) => undiciFetchMock(...args),
+  };
+});
+
 vi.mock("node:dns/promises", () => ({
   lookup: vi.fn(async () => [{ address: "93.184.216.34", family: 4 }]),
 }));
@@ -91,7 +101,10 @@ function stubFetch(handler: (url: string, init?: RequestInit) => Promise<Respons
   const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
     handler(String(input), init),
   );
+  // Page fetches use undici's fetch with a pinned dispatcher; provider calls use
+  // the global fetch. Route both through the same test handler.
   vi.stubGlobal("fetch", mock as unknown as typeof fetch);
+  undiciFetchMock.mockImplementation(mock);
   return mock;
 }
 

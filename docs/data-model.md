@@ -30,6 +30,12 @@ The schema lives in `prisma/schema.prisma`. It defines `User`, `UserProfile`, `O
 | `appliedAt` | `DateTime?` | no | — | Set when the stage reaches Applied. |
 | `outcomeAt` | `DateTime?` | no | — | Set when the stage reaches Selected or Rejected. |
 | `stageUpdatedAt` | `DateTime` | yes | `now()` | Updated on stage changes. |
+| `aiFitSummary` | `String?` (`Text`) | no | — | Cached AI "Why This Fits You" summary. |
+| `aiFitSummaryCacheKey` | `String?` | no | — | SHA-256 cache key over profile, listing fields, and prompt version. |
+| `aiFitSummaryModel` | `String?` | no | — | Model name that generated the cached summary. |
+| `aiFitSummaryGeneratedAt` | `DateTime?` | no | — | When the cached summary was generated. |
+| `reminderSentAt` | `DateTime?` | no | — | Last successful deadline reminder delivery. |
+| `reminderSentForDeadline` | `DateTime?` | no | — | Deadlines already reminded; a changed deadline allows a new reminder. |
 | `notes` | `String?` | no | — | Free text. |
 
 Related models: `UserProfile` stores the signed-in user's academic details, skills, interests, goals, links, resume metadata, and structured resume sections (one row per user). `ApplicationTask` stores per-opportunity preparation tasks and checklist items with optional due dates and completion timestamps.
@@ -38,6 +44,8 @@ Related models: `UserProfile` stores the signed-in user's academic details, skil
 
 - `@@index([deadline])`: supports deadline ordering and the upcoming-deadline query on the dashboard.
 - `@@index([category, status])`: supports the category and status filters on the list.
+- `@@index([userId, applicationStage])`: supports per-user application filters.
+- `@@index([deadline, applicationStage])`: supports the optional deadline reminder query.
 - `sourceUrl` has a unique constraint, which also creates an index.
 
 ## Enums
@@ -75,4 +83,4 @@ These rules come from `opportunitySchema` in `lib/validators/opportunity.ts`:
 
 ## Migrations
 
-Migrations live in `prisma/migrations/`. Apply them with `npx prisma migrate deploy` (or `npx prisma migrate dev` in development). The Phase 2 migrations add application stages, tasks, extended profile fields, resume sections, required skills, and the scholarship/research/fellowship/career program categories, and backfill `applicationStage` from the legacy `status` values. See KI-5 in [Known Issues](known-issues.md).
+Migrations live in `prisma/migrations/`. Apply them with `npx prisma migrate deploy` (or `npx prisma migrate dev` in development). The Phase 2 migrations add application stages, tasks, extended profile fields, resume sections, required skills, and the scholarship/research/fellowship/career program categories, and backfill `applicationStage` from the legacy `status` values. `20261227120000_phase6_ai_polish` adds the cached AI fit summary columns, reminder dedupe columns, and the `(deadline, applicationStage)` index. See KI-5 in [Known Issues](known-issues.md).

@@ -4,13 +4,16 @@
 // Sends resume text to the configured model provider and returns a typed,
 // validated profile. Server-only. Logs only metadata, never resume text.
 
+import { z } from "zod";
 import {
   callProvider,
+  isJsonSchemaOutputEnabled,
   ProviderError,
   type ChatMessage,
   type ProviderFailureReason,
   type ProviderRequest,
   type ProviderResponse,
+  type ProviderResponseFormat,
   type ProviderUsage,
 } from "@/lib/ai/provider";
 import { resumeProfileSchema, type ResumeProfileData } from "@/lib/ai/resume-schema";
@@ -88,6 +91,20 @@ function failure(
   return { ok: false, reason, message, retried, ...(model ? { model } : {}) };
 }
 
+const RESUME_JSON_SCHEMA = z.toJSONSchema(resumeProfileSchema) as Record<string, unknown>;
+
+function resumeResponseFormat(env: NodeJS.ProcessEnv): ProviderResponseFormat | undefined {
+  if (!isJsonSchemaOutputEnabled(env)) return undefined;
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "resume_profile",
+      strict: true,
+      schema: RESUME_JSON_SCHEMA,
+    },
+  };
+}
+
 export async function extractResumeProfile(
   resumeText: string,
   options: ExtractResumeOptions,
@@ -108,12 +125,17 @@ export async function extractResumeProfile(
   ];
 
   let lastFailure: ExtractResumeResult | null = null;
+  const responseFormat = resumeResponseFormat(options.env);
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     const startedAt = now();
     let response: ProviderResponse;
     try {
-      response = await complete({ messages: [...messages], temperature: 0 });
+      response = await complete({
+        messages: [...messages],
+        temperature: 0,
+        ...(responseFormat ? { responseFormat } : {}),
+      });
     } catch (error) {
       const reason: ProviderFailureReason = error instanceof ProviderError ? error.reason : "network-error";
       const message = error instanceof ProviderError ? error.message : "The model call failed.";

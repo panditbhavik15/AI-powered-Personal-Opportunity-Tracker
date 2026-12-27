@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   callProvider,
+  isJsonSchemaOutputEnabled,
   ProviderError,
   readProviderConfig,
   type ProviderRequest,
+  type ProviderResponseFormat,
 } from "@/lib/ai/provider";
 
 const ENV = {
@@ -80,6 +82,21 @@ describe("readProviderConfig", () => {
   });
 });
 
+describe("isJsonSchemaOutputEnabled", () => {
+  it("is opt-in and accepts true or json_schema", () => {
+    expect(isJsonSchemaOutputEnabled({} as unknown as NodeJS.ProcessEnv)).toBe(false);
+    expect(
+      isJsonSchemaOutputEnabled({ AI_STRUCTURED_OUTPUT: "false" } as unknown as NodeJS.ProcessEnv),
+    ).toBe(false);
+    expect(
+      isJsonSchemaOutputEnabled({ AI_STRUCTURED_OUTPUT: "true" } as unknown as NodeJS.ProcessEnv),
+    ).toBe(true);
+    expect(
+      isJsonSchemaOutputEnabled({ AI_STRUCTURED_OUTPUT: " JSON_SCHEMA " } as unknown as NodeJS.ProcessEnv),
+    ).toBe(true);
+  });
+});
+
 describe("callProvider", () => {
   it("sends a chat completion request with temperature 0 and JSON mode", async () => {
     const fetchImpl = vi.fn(async () => completionResponse('{"ok":true}'));
@@ -104,6 +121,30 @@ describe("callProvider", () => {
       model: "test-model",
       usage: { promptTokens: 10, completionTokens: 20, totalTokens: 30 },
     });
+  });
+
+  it("sends provider-native JSON Schema output when requested", async () => {
+    const fetchImpl = vi.fn(async () => completionResponse('{"summary":"ok"}'));
+    const responseFormat: ProviderResponseFormat = {
+      type: "json_schema",
+      json_schema: {
+        name: "test_answer",
+        strict: true,
+        schema: {
+          type: "object",
+          properties: { summary: { type: "string" } },
+          required: ["summary"],
+          additionalProperties: false,
+        },
+      },
+    };
+    await callProvider(
+      { ...REQUEST, responseFormat },
+      { fetchImpl: fetchImpl as unknown as typeof fetch, env: ENV },
+    );
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.response_format).toEqual(responseFormat);
   });
 
   it("returns body with no usage when the provider omits it", async () => {

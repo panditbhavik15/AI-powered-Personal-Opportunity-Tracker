@@ -19,12 +19,20 @@ export default function ImportOpportunityPage() {
             Paste a posting link or raw description to pre-fill the opportunity review form.
           </p>
         </div>
-        <Link
-          href="/opportunities"
-          className="text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
-        >
-          Back to opportunities
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/opportunities/import/batch"
+            className="text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
+          >
+            Batch import (up to 5 links)
+          </Link>
+          <Link
+            href="/opportunities"
+            className="text-sm font-medium text-accent-600 hover:underline dark:text-accent-400"
+          >
+            Back to opportunities
+          </Link>
+        </div>
       </div>
 
       {aiEnabled ? (

@@ -41,13 +41,14 @@ POST /opportunities/import  (Server Action, replaces the GET form)
 - Server-side only. Never fetch from the browser, to avoid CORS and key exposure.
 - Timeout: 8 seconds. Maximum body: 2 MB.
 - Accept `text/html` and `text/plain` only.
-- Block private address ranges, to avoid server-side request forgery.
+- Resolve DNS, reject private/loopback/link-local/reserved addresses, then connect only to a checked address using an `undici` connector pinned to that IP while keeping the original hostname and TLS SNI. Every redirect hop is checked again. This prevents SSRF and DNS rebinding.
+- `fetchPage` returns `{ ok: true, text, contentType, finalUrl, truncated }` with clean text already capped, or `{ ok: false, reason, message }`. `fetchPageText` is a thin wrapper that returns the text or null.
 
 ### 3. Text extraction
 
 - Strip scripts, styles, and navigation.
 - Keep the heading, the main body, and any deadline-like text.
-- Cap the text sent to the model (for example 12,000 characters). Report if the text was cut.
+- Cap the text sent to the model at 12,000 characters and report `truncated` when text was cut.
 
 ### 4. Model call
 
@@ -76,6 +77,40 @@ POST /opportunities/import  (Server Action, replaces the GET form)
 - Only on user submit, through the existing `createOpportunity` Server Action.
 - No new write path.
 
+## Batch Import
+
+`/opportunities/import/batch` accepts up to five links in a textarea and submits them to the `batchImportAction` Server Action.
+
+- Links are split on whitespace, trimmed, validated with `isSafeHttpUrl`, and checked for repeats inside the batch.
+- The signed-in user is required before any work runs. Invalid links and repeated links are marked in the queue and skipped.
+- With AI off, or with no model key, the action returns a manual queue: each link opens in the existing create form with just `sourceUrl` filled. Nothing is fetched or written.
+- With AI on, links are processed strictly one at a time in input order. Each link is checked for an existing `sourceUrl` owned by the user, checked against the shared AI import rate limit (`ai-import:<userId>`, 5 per 10 minutes), fetched, extracted, and turned into the same review values and per-field evidence map as single import.
+- A duplicate, rate-limited link, fetch failure, extraction failure, or per-item error becomes a queue item with its own status/message; the rest of the batch continues.
+- The queue UI lets the user open one ready or manual item at a time in the existing `createOpportunityAction` form. No row is saved by the batch action itself.
+
+## Cached Fit Summary
+
+The opportunity detail page includes an optional "Why This Fits You" panel (`lib/ai/fit-summary.ts`, `lib/actions/fit-summary.ts`).
+
+- Generation is explicit (button click), requires the AI flag and a configured model key, requires a non-empty profile, and is rate-limited per user (`ai-fit-summary:<userId>`, 10 per 10 minutes).
+- The prompt receives only saved profile fields (no resume/portfolio URLs), saved opportunity fields, a capped source-text excerpt, and deterministic fit reasons. No contacts or raw resume data are sent.
+- The cache key is a SHA-256 hash of the prompt version, the scoring-relevant profile fields, and the opportunity fields sent to the model. `updatedAt` is excluded so saving a summary does not invalidate itself. Editing the profile or listing produces a new key; a stored summary is only shown when its key matches the current one.
+- The model returns `{ summary }`, validated by a strict Zod schema with one retry on invalid JSON/schema errors. It is instructed not to invent facts, claim eligibility or selection, or mention numeric scores/probabilities. The deterministic fit score, recommendation, and eligibility panels remain separate and authoritative.
+- Results are stored on the opportunity row with model name and generation timestamp. Logs contain model, latency, usage, attempt, and outcome only.
+
+## Provider-Native Structured Output
+
+Set `AI_STRUCTURED_OUTPUT=true` (or `json_schema`) to send `response_format: { type: "json_schema", json_schema: { name, strict: true, schema } }` for import extraction, resume parsing, and fit summaries. The schema is generated with Zod v4 `z.toJSONSchema` from the same schema used for validation. The default remains `{ type: "json_object" }` because not every OpenAI-compatible provider supports JSON Schema mode. Validation and the one-retry rule do not change.
+
+## Deadline Reminders
+
+Deadline reminders are optional and inactive unless configured on the server. The cron endpoint is `GET`/`POST /api/reminders/deadlines` (`app/api/reminders/deadlines/route.ts`), and the proxy lets only that exact path bypass the browser session check; the route authenticates itself with `Authorization: Bearer <CRON_SECRET>` using a constant-time comparison.
+
+- Required env: `CRON_SECRET`, `RESEND_API_KEY`, `REMINDER_FROM_EMAIL`. Optional: `APP_BASE_URL` (links in the email, default `http://localhost:3000`) and `REMINDER_WINDOW_HOURS` (default 48, clamped to 168).
+- Missing `CRON_SECRET` or missing email settings return `503` with no database query or email sent. A missing/wrong bearer token returns `401`.
+- The runner selects opportunities whose deadline is between now and the window, whose `applicationStage` is `SAVED`, `PREPARING`, or `READY_TO_APPLY`, and whose `reminderSentForDeadline` is not the same deadline. Selecting on the deadline timestamp lets a moved deadline trigger a new reminder.
+- Email is sent through the Resend HTTP API. A failed send does not mark the row. A successful send updates `reminderSentAt` and `reminderSentForDeadline`; update failures are counted and logged. Logs include the opportunity ID and outcome/reason only, never the recipient email or message body.
+
 ## Fit Score
 
 The fit score is a later step, and it must be explainable:
@@ -102,8 +137,9 @@ The fit score is a later step, and it must be explainable:
 - `AI_PROVIDER_API_KEY` or `GEMINI_API_KEY` — server-side only. Either key enables the extraction step. When `AI_EXTRACTION_ENABLED=true` but neither key is set, the import action skips the fetch and the model call and shows a quiet notice on the review form. The notice is key-agnostic because the provider accepts more than one key.
 - `AI_MODEL` — model name for the OpenAI-compatible provider adapter. Required when extraction is enabled.
 - `AI_PROVIDER_BASE_URL` — optional base URL for the provider adapter. Defaults to the OpenAI API, or to the Gemini OpenAI-compatible endpoint when only `GEMINI_API_KEY` is set.
+- `AI_STRUCTURED_OUTPUT` — optional, off by default. Set to `true` (or `json_schema`) to request provider-native JSON Schema output.
 - Log the token count and the result per request, so cost is visible.
-- Rate limit per user: 5 AI imports per 10 minutes.
+- Rate limit per user: 5 AI imports per 10 minutes (shared by single and batch import); fit summaries have a separate limit of 10 per 10 minutes.
 
 ## Privacy
 
@@ -122,6 +158,11 @@ The fit score is a later step, and it must be explainable:
 - End-to-end import flow with mocked fetch and model: valid JSON pre-fills fields, quotes, and per-field confidence; page timeout, model timeout, malformed JSON, wrong JSON shape, and invalid URLs all fall back to the manual form without throwing; pasted text works when no URL is given (`tests/import-e2e.test.ts`).
 - Quiet-notice path and feature-flag-off path return before any fetch or model call (`tests/import-e2e.test.ts`).
 - No record is written until the user submits (`tests/import-ai.test.ts`, `tests/import-e2e.test.ts`).
+- DNS-pinned connector keeps the original hostname/SNI and connects to the checked address; clean text and truncation flag (`tests/fetch-page.test.ts`).
+- Provider-native `response_format` request bodies and opt-in flag (`tests/provider.test.ts`, `tests/extract-opportunity.test.ts`, `tests/resume.test.ts`).
+- Batch parsing, sequential processing, duplicates, invalid links, fallbacks, rate limits, and no writes (`tests/batch-import.test.ts`).
+- Fit summary schema, cache key/invalidation, model retries, action cache hit/miss, ownership, and AI-off handling (`tests/fit-summary.test.ts`, `tests/fit-summary-action.test.ts`).
+- Reminder selection, dedupe by deadline, email escaping, Resend adapter, failure isolation, cron auth, and unconfigured behavior (`tests/deadline-reminders.test.ts`, `tests/deadline-reminder-route.test.ts`, `tests/proxy-auth.test.ts`).
 
 ## Confidence Badges
 

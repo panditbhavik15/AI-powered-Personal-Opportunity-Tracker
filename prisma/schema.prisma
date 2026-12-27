@@ -115,6 +115,12 @@ model Opportunity {
   appliedAt         DateTime?
   outcomeAt         DateTime?
   stageUpdatedAt    DateTime          @default(now())
+  aiFitSummary      String?           @db.Text
+  aiFitSummaryCacheKey String?
+  aiFitSummaryModel String?
+  aiFitSummaryGeneratedAt DateTime?
+  reminderSentAt    DateTime?
+  reminderSentForDeadline DateTime?
   tasks             ApplicationTask[]
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -122,6 +128,7 @@ model Opportunity {
   @@index([userId])
   @@index([category, status])
   @@index([userId, applicationStage])
+  @@index([deadline, applicationStage])
 }
 
 model ApplicationTask {
