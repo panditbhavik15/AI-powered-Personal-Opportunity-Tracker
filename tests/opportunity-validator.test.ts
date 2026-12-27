@@ -46,7 +46,7 @@ describe("opportunitySchema", () => {
   it("rejects invalid category or status enum", () => {
     const badCategory = opportunitySchema.safeParse({
       ...baseValidInput,
-      category: "FELLOWSHIP",
+      category: "BOOTCAMP",
     });
     expect(badCategory.success).toBe(false);
 
@@ -55,6 +55,21 @@ describe("opportunitySchema", () => {
       status: "ARCHIVED",
     });
     expect(badStatus.success).toBe(false);
+  });
+
+  it("accepts scholarship, research, fellowship, and career program categories", () => {
+    for (const category of [
+      "SCHOLARSHIP",
+      "RESEARCH",
+      "FELLOWSHIP",
+      "CAREER_PROGRAM",
+    ]) {
+      const result = opportunitySchema.safeParse({
+        ...baseValidInput,
+        category,
+      });
+      expect(result.success).toBe(true);
+    }
   });
 
   it("accepts an empty requiredDocuments array", () => {

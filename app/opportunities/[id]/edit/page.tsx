@@ -90,6 +90,7 @@ export default async function EditOpportunityPage({
           stipendOrPrize: opportunity.stipendOrPrize ?? "",
           eligibility: opportunity.eligibility ?? "",
           requiredDocuments: (opportunity.requiredDocuments as string[]).join(", "),
+          requiredSkills: ((opportunity.requiredSkills as string[] | null) ?? []).join(", "),
           sourceUrl: opportunity.sourceUrl ?? "",
           sourceText: opportunity.sourceText ?? "",
           notes: opportunity.notes ?? "",

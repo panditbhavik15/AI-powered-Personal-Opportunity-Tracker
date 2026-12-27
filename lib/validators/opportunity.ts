@@ -10,6 +10,10 @@ export const CATEGORY_VALUES = [
   "JOB",
   "HACKATHON",
   "COMPETITION",
+  "SCHOLARSHIP",
+  "RESEARCH",
+  "FELLOWSHIP",
+  "CAREER_PROGRAM",
 ] as const satisfies readonly Category[];
 
 export const STATUS_VALUES = [
@@ -30,6 +34,10 @@ export const CATEGORY_LABELS: Record<CategoryValue, string> = {
   JOB: "Job",
   HACKATHON: "Hackathon",
   COMPETITION: "Competition",
+  SCHOLARSHIP: "Scholarship",
+  RESEARCH: "Research",
+  FELLOWSHIP: "Fellowship",
+  CAREER_PROGRAM: "Career program",
 };
 
 export const STATUS_LABELS: Record<OpportunityStatusValue, string> = {
@@ -101,6 +109,7 @@ export const opportunitySchema = z.object({
   stipendOrPrize: optionalTextSchema.default(null),
   eligibility: optionalTextSchema.default(null),
   requiredDocuments: z.array(z.string().trim().min(1)).default([]),
+  requiredSkills: z.array(z.string().trim().min(1)).max(50).default([]),
   status: z.enum(STATUS_VALUES).default("DISCOVERED"),
   notes: optionalTextSchema.default(null),
 });
@@ -133,6 +142,11 @@ export function extractOpportunityFormInput(formData: FormData): Record<string, 
     .map((item) => item.trim())
     .filter(Boolean);
 
+  const requiredSkills = field("requiredSkills")
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+
   return {
     title: field("title"),
     organization: field("organization"),
@@ -146,6 +160,7 @@ export function extractOpportunityFormInput(formData: FormData): Record<string, 
     stipendOrPrize: field("stipendOrPrize"),
     eligibility: field("eligibility"),
     requiredDocuments,
+    requiredSkills,
     status: field("status") || "DISCOVERED",
     notes: field("notes"),
   };

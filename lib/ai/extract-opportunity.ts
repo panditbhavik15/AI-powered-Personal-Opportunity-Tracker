@@ -107,7 +107,7 @@ Each key is an object: {"value": ..., "evidence": "...", "confidence": "high" | 
 Rules:
 - evidence is a short quote copied from the page text that supports the value. If no quote supports the value, set value to null and evidence to null.
 - Never guess. If a field is missing or unclear, use null.
-- category must be one of INTERNSHIP, JOB, HACKATHON, COMPETITION.
+- category must be one of INTERNSHIP, JOB, HACKATHON, COMPETITION, SCHOLARSHIP, RESEARCH, FELLOWSHIP, CAREER_PROGRAM.
 - deadline is the local wall-clock time written on the page in ISO 8601 form, for example "2026-12-20T23:59" or "2026-12-20". Do not convert it to UTC. If no clear date is on the page, use null.
 - deadlineTimezone is the IANA time zone named on the page or implied by the event location, for example "Asia/Kolkata" or "UTC". Use "Asia/Kolkata" when the page gives no hint.
 - requiredDocuments is an array of strings. Use [] when the page lists none.

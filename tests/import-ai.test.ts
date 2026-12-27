@@ -488,7 +488,7 @@ describe("buildImportReview", () => {
   it("validates values with the manual form schema and clears bad values", () => {
     const review = reviewWith({
       fields: {
-        category: "SCHOLARSHIP" as unknown as ExtractedFields["category"],
+        category: "BOOTCAMP" as unknown as ExtractedFields["category"],
       },
     });
     expect(review.values.category).toBe("INTERNSHIP");

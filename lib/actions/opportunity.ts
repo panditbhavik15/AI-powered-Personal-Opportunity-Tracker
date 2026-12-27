@@ -16,6 +16,7 @@ import {
   opportunityStatusSchema,
   type OpportunityInput,
 } from "@/lib/validators/opportunity";
+import { legacyStatusToStage } from "@/lib/applications";
 
 export interface OpportunityFormValues {
   title: string;
@@ -30,6 +31,7 @@ export interface OpportunityFormValues {
   stipendOrPrize: string;
   eligibility: string;
   requiredDocuments: string;
+  requiredSkills: string;
   status: string;
   notes: string;
 }
@@ -59,6 +61,7 @@ function snapshotFormValues(formData: FormData): OpportunityFormValues {
     stipendOrPrize: str("stipendOrPrize"),
     eligibility: str("eligibility"),
     requiredDocuments: str("requiredDocuments"),
+    requiredSkills: str("requiredSkills"),
     status: str("status") || "DISCOVERED",
     notes: str("notes"),
   };
@@ -228,7 +231,11 @@ export async function updateOpportunityStatusAction(
     }
     await db.opportunity.update({
       where: { id: parsedId.data },
-      data: { status: parsedStatus.data.status },
+      data: {
+        status: parsedStatus.data.status,
+        applicationStage: legacyStatusToStage(parsedStatus.data.status),
+        stageUpdatedAt: new Date(),
+      },
     });
   } catch {
     return { ok: false, error: "Could not update status." };

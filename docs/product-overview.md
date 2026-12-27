@@ -1,11 +1,11 @@
 # Product Overview
 
-OpportunityOS is a personal tracker for students and fresh graduates who follow internships, jobs, hackathons, and competitions. It stores each opportunity with its deadline, requirements, and application status, and it highlights deadlines that are coming up.
+OpportunityOS is a personal tracker for students and fresh graduates who follow internships, jobs, hackathons, competitions, scholarships, research opportunities, fellowships, and career programs. It stores each opportunity with its deadline, requirements, and application status, and it highlights deadlines that are coming up.
 
 ## Who it is for
 
 - Students and fresh graduates tracking several application windows at once.
-- Single-user use today. The app has no accounts or sharing (see [Known Issues](known-issues.md), KI-3).
+- Each signed-in user has a private workspace. Opportunities, profile data, and application tasks are scoped to the signed-in account.
 
 ## Opportunity categories
 
@@ -15,6 +15,10 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 | `JOB` | Job |
 | `HACKATHON` | Hackathon |
 | `COMPETITION` | Competition |
+| `SCHOLARSHIP` | Scholarship |
+| `RESEARCH` | Research |
+| `FELLOWSHIP` | Fellowship |
+| `CAREER_PROGRAM` | Career program |
 
 ## Application statuses
 
@@ -32,14 +36,18 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Dashboard: total count, counts by status, deadlines closing within 7 days, the next five deadlines. Requires sign-in. |
+| `/` | Dashboard: status counts, closing-soon and upcoming deadlines, top matches, eligibility summaries, skill gaps, application pipeline, weekly progress, and next actions. Requires sign-in. |
 | `/login` | Sign-in page. Redirects to `/setup` when no account exists. |
 | `/setup` | One-time creation of the first account. Closes after that. |
 | `/opportunities` | Full list, sorted by deadline ascending with no-deadline items last. Filters by `category` and `status` through URL query parameters. Desktop table or card view; card layout on mobile. |
 | `/opportunities/new` | Create form. Accepts an optional `sourceUrl` query parameter to pre-fill the source URL. |
-| `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. No automatic extraction yet. |
-| `/opportunities/[id]` | Detail view with all fields, status selector, edit link, and two-step delete confirmation. |
+| `/opportunities/import` | Paste a posting URL or raw text. A POST Server Action validates the input and renders the review form in place; the text never enters the URL. When AI extraction is enabled, extracted fields are pre-filled for review before saving. |
+| `/opportunities/[id]` | Detail view with all fields, recommendation breakdown, eligibility check, skill gap and preparation plan, application panel, status selector, edit link, and two-step delete confirmation. |
 | `/opportunities/[id]/edit` | Edit form, pre-filled from the stored record. |
+| `/profile` | Extended profile: degree, college, graduation year, optional CGPA, skills, interests, career goals, location, remote preference, preferred categories, links, and resume details. |
+| `/resume` | PDF resume upload and AI-assisted profile draft review (requires AI to be enabled). |
+| `/recommendations` | Transparent ranked opportunity matches with score breakdown, reasons, and missing qualifications. |
+| `/applications` | Application command center with lifecycle stages, notes, interviews, outcomes, preparation tasks, filters, and analytics. |
 | `/manifest.webmanifest` | Web App Manifest, so the app can be installed as a standalone app. |
 
 ### Typical flow
@@ -63,6 +71,7 @@ OpportunityOS is a personal tracker for students and fresh graduates who follow 
 
 ## Current limits
 
-- No authentication, accounts, or per-user data.
-- No AI extraction: the import page only passes text through to the form.
-- Several verified defects affect the dashboard, the list, and the detail page. See [Known Issues](known-issues.md).
+- AI resume parsing and import extraction are off by default and require server-side AI configuration.
+- Eligibility, skill-gap, recommendation, and application analytics are deterministic rule-based helpers over saved fields; they do not fetch live postings.
+- Scanned or image-only PDF resumes cannot be parsed.
+- A few verification gaps and open items are listed in [Known Issues](known-issues.md).

@@ -227,7 +227,7 @@ describe("extractOpportunity", () => {
 
   it("retries once on a schema error and then succeeds", async () => {
     const bad = validAnswer();
-    bad.category = field("SCHOLARSHIP", "Scholarship");
+    bad.category = field("BOOTCAMP", "Bootcamp");
     const complete = vi
       .fn<() => Promise<ProviderResponse>>()
       .mockResolvedValueOnce(response(JSON.stringify(bad)))

@@ -17,7 +17,15 @@ const DAY = 24 * 60 * 60 * 1000;
 interface Sample {
   title: string;
   organization: string;
-  category: "INTERNSHIP" | "JOB" | "HACKATHON" | "COMPETITION";
+  category:
+    | "INTERNSHIP"
+    | "JOB"
+    | "HACKATHON"
+    | "COMPETITION"
+    | "SCHOLARSHIP"
+    | "RESEARCH"
+    | "FELLOWSHIP"
+    | "CAREER_PROGRAM";
   sourceUrl: string;
   deadline: Date;
   deadlineTimezone: string;

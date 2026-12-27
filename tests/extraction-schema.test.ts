@@ -43,9 +43,23 @@ describe("extractionAnswerSchema", () => {
 
   it("rejects an unknown category", () => {
     const answer = validAnswer();
-    answer.category = field("SCHOLARSHIP");
+    answer.category = field("BOOTCAMP");
     const result = extractionAnswerSchema.safeParse(answer);
     expect(result.success).toBe(false);
+  });
+
+  it("accepts scholarship, research, fellowship, and career program categories", () => {
+    for (const category of [
+      "SCHOLARSHIP",
+      "RESEARCH",
+      "FELLOWSHIP",
+      "CAREER_PROGRAM",
+    ]) {
+      const answer = validAnswer();
+      answer.category = field(category);
+      const result = extractionAnswerSchema.safeParse(answer);
+      expect(result.success).toBe(true);
+    }
   });
 
   it("rejects an unknown confidence", () => {

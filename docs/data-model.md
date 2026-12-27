@@ -1,6 +1,6 @@
 # Data Model
 
-The schema lives in `prisma/schema.prisma`. There is one model, `Opportunity`, and two enums.
+The schema lives in `prisma/schema.prisma`. It defines `User`, `UserProfile`, `Opportunity`, and `ApplicationTask`, plus the enums `Category`, `RemotePreference`, `OpportunityStatus`, `ApplicationStage`, and `TaskKind`.
 
 ## `Opportunity`
 
@@ -11,7 +11,7 @@ The schema lives in `prisma/schema.prisma`. There is one model, `Opportunity`, a
 | `updatedAt` | `DateTime` | yes | — | Maintained by Prisma on update. |
 | `title` | `String` | yes | — | Trimmed; must not be empty. |
 | `organization` | `String` | yes | — | Trimmed; must not be empty. |
-| `category` | `Category` | yes | — | `INTERNSHIP`, `JOB`, `HACKATHON`, `COMPETITION`. |
+| `category` | `Category` | yes | — | `INTERNSHIP`, `JOB`, `HACKATHON`, `COMPETITION`, `SCHOLARSHIP`, `RESEARCH`, `FELLOWSHIP`, `CAREER_PROGRAM`. |
 | `sourceUrl` | `String?` | no | — | **Unique.** Must be an `http:` or `https:` URL when present. |
 | `sourceText` | `String?` | no | — | Raw posting text. Shown on the detail page. |
 | `deadline` | `DateTime?` | no | — | Stored in UTC. |
@@ -21,8 +21,18 @@ The schema lives in `prisma/schema.prisma`. There is one model, `Opportunity`, a
 | `stipendOrPrize` | `String?` | no | — | Free text. |
 | `eligibility` | `String?` | no | — | Free text. |
 | `requiredDocuments` | `String[]` | yes | `[]` | Entries are trimmed; empty entries are dropped. |
-| `status` | `OpportunityStatus` | yes | `DISCOVERED` | |
+| `requiredSkills` | `String[]` | yes | `[]` | Explicit required skills used by the skill-gap analyzer. |
+| `status` | `OpportunityStatus` | yes | `DISCOVERED` | Legacy status kept in sync with `applicationStage`. |
+| `applicationStage` | `ApplicationStage` | yes | `SAVED` | Application lifecycle stage. |
+| `applicationNotes` | `String?` | no | — | Application-specific notes. |
+| `interviewDate` | `DateTime?` | no | — | Stored in UTC. |
+| `outcomeNotes` | `String?` | no | — | Offer, rejection, or feedback notes. |
+| `appliedAt` | `DateTime?` | no | — | Set when the stage reaches Applied. |
+| `outcomeAt` | `DateTime?` | no | — | Set when the stage reaches Selected or Rejected. |
+| `stageUpdatedAt` | `DateTime` | yes | `now()` | Updated on stage changes. |
 | `notes` | `String?` | no | — | Free text. |
+
+Related models: `UserProfile` stores the signed-in user's academic details, skills, interests, goals, links, resume metadata, and structured resume sections (one row per user). `ApplicationTask` stores per-opportunity preparation tasks and checklist items with optional due dates and completion timestamps.
 
 ### Indexes
 
@@ -32,8 +42,11 @@ The schema lives in `prisma/schema.prisma`. There is one model, `Opportunity`, a
 
 ## Enums
 
-- `Category`: `INTERNSHIP`, `JOB`, `HACKATHON`, `COMPETITION`.
+- `Category`: `INTERNSHIP`, `JOB`, `HACKATHON`, `COMPETITION`, `SCHOLARSHIP`, `RESEARCH`, `FELLOWSHIP`, `CAREER_PROGRAM`.
 - `OpportunityStatus`: `DISCOVERED`, `SAVING`, `APPLIED`, `INTERVIEWING`, `OFFER`, `REJECTED`, `CLOSED`.
+- `ApplicationStage`: `SAVED`, `PREPARING`, `READY_TO_APPLY`, `APPLIED`, `ASSESSMENT`, `INTERVIEW`, `SELECTED`, `REJECTED`.
+- `RemotePreference`: `ANY`, `REMOTE`, `ONSITE`.
+- `TaskKind`: `TASK`, `CHECKLIST`.
 
 The same values are mirrored in `lib/validators/opportunity.ts` (`CATEGORY_VALUES`, `STATUS_VALUES`). If you add a value, update both places.
 
@@ -62,4 +75,4 @@ These rules come from `opportunitySchema` in `lib/validators/opportunity.ts`:
 
 ## Migrations
 
-No migration files are committed. `prisma/` contains only `schema.prisma`. A new database must be created either with `npx prisma migrate dev --name init` (which creates the first migration locally) or with `npx prisma db push` for a throwaway database. See KI-5 in [Known Issues](known-issues.md).
+Migrations live in `prisma/migrations/`. Apply them with `npx prisma migrate deploy` (or `npx prisma migrate dev` in development). The Phase 2 migrations add application stages, tasks, extended profile fields, resume sections, required skills, and the scholarship/research/fellowship/career program categories, and backfill `applicationStage` from the legacy `status` values. See KI-5 in [Known Issues](known-issues.md).

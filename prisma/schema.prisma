@@ -12,6 +12,10 @@ enum Category {
   JOB
   HACKATHON
   COMPETITION
+  SCHOLARSHIP
+  RESEARCH
+  FELLOWSHIP
+  CAREER_PROGRAM
 }
 
 enum RemotePreference {
@@ -30,28 +34,58 @@ enum OpportunityStatus {
   CLOSED
 }
 
+enum ApplicationStage {
+  SAVED
+  PREPARING
+  READY_TO_APPLY
+  APPLIED
+  ASSESSMENT
+  INTERVIEW
+  SELECTED
+  REJECTED
+}
+
+enum TaskKind {
+  TASK
+  CHECKLIST
+}
+
 model User {
-  id            String         @id @default(cuid())
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
-  email         String         @unique
-  name          String?
-  passwordHash  String
-  opportunities Opportunity[]
-  profile       UserProfile?
+  id                String            @id @default(cuid())
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  email             String            @unique
+  name              String?
+  passwordHash      String
+  opportunities     Opportunity[]
+  profile           UserProfile?
+  applicationTasks  ApplicationTask[]
 }
 
 model UserProfile {
-  id               String           @id @default(cuid())
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  userId           String           @unique
-  skills           Json             @default("[]")
-  graduationYear   Int?
-  location         String?
-  remotePreference RemotePreference @default(ANY)
-  interests        Json             @default("[]")
-  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                  String           @id @default(cuid())
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+  userId              String           @unique
+  skills              Json             @default("[]")
+  graduationYear      Int?
+  degree              String?
+  college             String?
+  cgpa                Float?
+  location            String?
+  remotePreference    RemotePreference @default(ANY)
+  interests           Json             @default("[]")
+  careerGoals         String?          @db.Text
+  preferredCategories Json             @default("[]")
+  resumeUrl           String?
+  portfolioUrl        String?
+  resumeFileName      String?
+  resumeParsedAt      DateTime?
+  education           Json             @default("[]")
+  experience          Json             @default("[]")
+  projects            Json             @default("[]")
+  certifications      Json             @default("[]")
+  user                User             @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Opportunity {
@@ -71,11 +105,39 @@ model Opportunity {
   stipendOrPrize    String?           @db.Text
   eligibility       String?           @db.Text
   requiredDocuments Json              @default("[]")
+  requiredSkills    Json              @default("[]")
   status            OpportunityStatus @default(DISCOVERED)
   notes             String?           @db.Text
+  applicationStage  ApplicationStage  @default(SAVED)
+  applicationNotes  String?           @db.Text
+  interviewDate     DateTime?
+  outcomeNotes      String?           @db.Text
+  appliedAt         DateTime?
+  outcomeAt         DateTime?
+  stageUpdatedAt    DateTime          @default(now())
+  tasks             ApplicationTask[]
   user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([deadline])
   @@index([userId])
   @@index([category, status])
+  @@index([userId, applicationStage])
+}
+
+model ApplicationTask {
+  id            String      @id @default(cuid())
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  userId        String
+  opportunityId String
+  kind          TaskKind    @default(TASK)
+  title         String
+  dueDate       DateTime?
+  completed     Boolean     @default(false)
+  completedAt   DateTime?
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@index([userId, completed])
+  @@index([opportunityId])
 }
