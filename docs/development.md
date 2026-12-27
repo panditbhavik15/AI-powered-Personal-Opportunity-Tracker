@@ -96,6 +96,13 @@ The CI workflow `typescript.yml` has a `docker` job. It validates the Compose fi
 | `tests/dashboard.error-handling.test.ts` | Dashboard error handling. |
 | `tests/a11y.heading-and-labels.test.ts` | Headings and form labels. |
 | `tests/login-rate-limit.test.ts` | Login lockout after five failures, per email and per IP, and the reset after a success. |
+| `tests/fetch-page.test.ts`, `tests/extract-text.test.ts` | SSRF-safe fetch, DNS-pinned connector, robots.txt, timeout/size/content-type limits, clean text and truncation. |
+| `tests/provider.test.ts`, `tests/extract-opportunity.test.ts`, `tests/resume.test.ts` | Provider adapter, JSON mode/native JSON Schema option, extraction/resume retries and schema validation. |
+| `tests/import-ai.test.ts`, `tests/import-e2e.test.ts` | Import feature flag, review builder, duplicate handling, fallback paths, and no writes before confirmation. |
+| `tests/batch-import.test.ts` | Batch link parsing, sequential processing, duplicates, failures, rate limits, and no auto-save. |
+| `tests/fit-summary.test.ts`, `tests/fit-summary-action.test.ts` | Cached AI fit summary schema, cache key, retries, cache hit/miss, ownership, and AI-off handling. |
+| `tests/deadline-reminders.test.ts`, `tests/deadline-reminder-route.test.ts` | Reminder selection/dedupe, Resend adapter, failure isolation, cron auth, and inactive-when-unconfigured behavior. |
+| Earlier phase suites | Eligibility, skill gap, recommendations, applications, resume parsing, deadline/ICS, auth, security, accessibility, and failure paths. |
 
 `tests/deadline.test.ts` calls `formatDeadlineInTimezone` with the default options, with `includeZoneName = false`, with an invalid time zone, and with null and invalid dates. This keeps the KI-1 and KI-2 regression covered.
 

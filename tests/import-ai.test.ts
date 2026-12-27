@@ -63,9 +63,6 @@ const TEST_ENV = {
   AI_MODEL: MODEL,
 } as NodeJS.ProcessEnv;
 
-const PAGE_HTML =
-  "<html><body><h1>Frontend Engineering Intern</h1><p>Acme Labs is hiring. Apply by 20 Dec 2026, 11:59 pm IST. Final-year students. Resume required.</p></body></html>";
-
 function baseFields(): ExtractedFields {
   return {
     title: "Frontend Engineering Intern",
@@ -226,9 +223,10 @@ describe("AI import with the flag on", () => {
     mockFindFirst.mockResolvedValue(null);
     mockFetchPage.mockResolvedValue({
       ok: true,
-      text: PAGE_HTML,
+      text: "Frontend Engineering Intern\nAcme Labs is hiring.\nApply by 20 Dec 2026, 11:59 pm IST.\nFinal-year students. Resume required.",
       contentType: "text/html",
       finalUrl: SOURCE_URL,
+      truncated: false,
     });
     mockExtractOpportunity.mockResolvedValue(extractionSuccess());
   });
@@ -488,7 +486,7 @@ describe("buildImportReview", () => {
   it("validates values with the manual form schema and clears bad values", () => {
     const review = reviewWith({
       fields: {
-        category: "SCHOLARSHIP" as unknown as ExtractedFields["category"],
+        category: "BOOTCAMP" as unknown as ExtractedFields["category"],
       },
     });
     expect(review.values.category).toBe("INTERNSHIP");

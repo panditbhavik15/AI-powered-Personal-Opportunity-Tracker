@@ -62,6 +62,23 @@ describe("proxy auth redirect", () => {
     }
   });
 
+  it("lets the cron reminder route reach its own secret check without a session", async () => {
+    const { proxy } = await import("@/proxy");
+    const { NextRequest } = await import("next/server");
+    const req = new NextRequest("http://localhost/api/reminders/deadlines");
+    const res = await proxy(req);
+    expect(res.status).toBe(200);
+  });
+
+  it("still redirects other API paths without a session", async () => {
+    const { proxy } = await import("@/proxy");
+    const { NextRequest } = await import("next/server");
+    const req = new NextRequest("http://localhost/api/reminders/deadlines/extra");
+    const res = await proxy(req);
+    expect(res.status).toBe(307);
+    expect(res.headers.get("location")).toBe("http://localhost/login");
+  });
+
   it("lets an authenticated request to / through", async () => {
     const { proxy } = await import("@/proxy");
     const { NextRequest } = await import("next/server");

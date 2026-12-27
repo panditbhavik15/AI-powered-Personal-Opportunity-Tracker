@@ -382,7 +382,7 @@ export function OpportunityForm({
         </div>
 
         <div>
-          <FieldLabel htmlFor="requiredDocuments">Required Documents</FieldLabel>
+                      <FieldLabel htmlFor="requiredDocuments">Required Documents</FieldLabel>
           <textarea
             id="requiredDocuments"
             name="requiredDocuments"
@@ -400,6 +400,26 @@ export function OpportunityForm({
             message={fieldErrors.requiredDocuments}
           />
           <FieldReviewNote review={fieldReviews?.requiredDocuments} />
+        </div>
+
+        <div>
+          <FieldLabel htmlFor="requiredSkills">Required Skills (optional)</FieldLabel>
+          <textarea
+            id="requiredSkills"
+            name="requiredSkills"
+            rows={2}
+            aria-invalid={Boolean(fieldErrors.requiredSkills)}
+            aria-describedby={
+              fieldErrors.requiredSkills ? "requiredSkills-error" : undefined
+            }
+            defaultValue={values.requiredSkills ?? ""}
+            placeholder="React, TypeScript, SQL (comma or newline separated; leave blank to detect from the listing text)"
+            className={INPUT_CLASS}
+          />
+          <FieldError
+            id="requiredSkills-error"
+            message={fieldErrors.requiredSkills}
+          />
         </div>
       </fieldset>
 

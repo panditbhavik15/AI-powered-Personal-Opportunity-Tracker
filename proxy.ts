@@ -15,6 +15,9 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 const PUBLIC_PATHS = ["/login", "/setup", "/privacy", "/terms"];
+// This route authenticates itself with CRON_SECRET and must stay reachable
+// without a browser session. Keep the exemption to the exact path.
+const CRON_PATHS = new Set(["/api/reminders/deadlines"]);
 const COOKIE_NAME = "opp_session";
 
 function isPublicPath(pathname: string): boolean {
@@ -48,7 +51,8 @@ export async function proxy(request: NextRequest) {
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
-    pathname.startsWith("/manifest")
+    pathname.startsWith("/manifest") ||
+    CRON_PATHS.has(pathname)
   ) {
     return NextResponse.next();
   }

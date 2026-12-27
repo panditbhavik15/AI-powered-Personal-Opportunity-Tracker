@@ -29,10 +29,23 @@ export interface ChatMessage {
   content: string;
 }
 
+export type ProviderResponseFormat =
+  | { type: "json_object" }
+  | {
+      type: "json_schema";
+      json_schema: {
+        name: string;
+        strict?: boolean;
+        schema: Record<string, unknown>;
+      };
+    };
+
 export interface ProviderRequest {
   messages: ChatMessage[];
   temperature?: number;
   maxTokens?: number;
+  /** Defaults to { type: "json_object" } when omitted. */
+  responseFormat?: ProviderResponseFormat;
 }
 
 export interface ProviderUsage {
@@ -63,6 +76,15 @@ export const PROVIDER_TIMEOUT_MS = 20000;
 export const DEFAULT_PROVIDER_BASE_URL = "https://api.openai.com/v1";
 /** Gemini endpoint that speaks the OpenAI chat completions format. */
 export const GEMINI_COMPATIBLE_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+
+/**
+ * Opt-in provider-native JSON Schema output. Providers that only support JSON
+ * mode keep working with the default when this is not enabled.
+ */
+export function isJsonSchemaOutputEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  const value = (env.AI_STRUCTURED_OUTPUT ?? "").trim().toLowerCase();
+  return value === "true" || value === "json_schema";
+}
 
 export function readProviderConfig(env: NodeJS.ProcessEnv = process.env): ProviderConfig {
   const genericKey = env.AI_PROVIDER_API_KEY?.trim();
@@ -118,7 +140,7 @@ export async function callProvider(
         messages: request.messages,
         temperature: request.temperature ?? 0,
         ...(request.maxTokens ? { max_tokens: request.maxTokens } : {}),
-        response_format: { type: "json_object" },
+        response_format: request.responseFormat ?? { type: "json_object" },
       }),
     });
   } catch (error) {

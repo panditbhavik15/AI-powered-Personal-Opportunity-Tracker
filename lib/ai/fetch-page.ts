@@ -2,12 +2,14 @@
 // Licensed under the Apache License, Version 2.0
 
 // Safe, server-only page fetcher for the AI import pipeline.
-// It blocks private network addresses, respects robots.txt, limits time and
-// size, and accepts only HTML or plain text. Every failure returns a typed
-// result and never throws to the caller.
+// It blocks private network addresses, connects only to the resolved address
+// that was checked (DNS pinning), respects robots.txt, limits time and size,
+// and accepts only HTML or plain text. Every failure returns a typed result
+// and never throws to the caller.
 
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { Agent, buildConnector, fetch as undiciFetch } from "undici";
 import { extractText } from "@/lib/ai/extract-text";
 import { isSafeHttpUrl } from "@/lib/validators/opportunity";
 
@@ -35,9 +37,11 @@ export type FetchFailureReason =
 export type FetchPageResult =
   | {
       ok: true;
+      /** Clean text, capped at 12,000 characters. */
       text: string;
       contentType: string;
       finalUrl: string;
+      truncated: boolean;
     }
   | {
       ok: false;
@@ -123,25 +127,68 @@ async function resolveAddresses(
   return lookup(hostname, { all: true, verbatim: true });
 }
 
-async function checkAddress(url: URL, options: FetchPageOptions): Promise<FetchPageResult | null> {
+type ResolveResult =
+  | { ok: true; addresses: LookupAddress[] }
+  | { ok: false; result: FetchPageResult };
+
+async function resolveCheckedAddresses(
+  url: URL,
+  options: FetchPageOptions,
+): Promise<ResolveResult> {
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   let addresses: LookupAddress[];
   try {
     addresses = await resolveAddresses(hostname, options);
   } catch {
-    return { ok: false, reason: "network-error", message: "Could not look up the host name." };
+    return {
+      ok: false,
+      result: { ok: false, reason: "network-error", message: "Could not look up the host name." },
+    };
   }
   if (addresses.length === 0) {
-    return { ok: false, reason: "network-error", message: "The host name has no address." };
+    return {
+      ok: false,
+      result: { ok: false, reason: "network-error", message: "The host name has no address." },
+    };
   }
   if (addresses.some((entry) => isBlockedAddress(entry.address))) {
     return {
       ok: false,
-      reason: "blocked-address",
-      message: "This URL points to a private or reserved address.",
+      result: {
+        ok: false,
+        reason: "blocked-address",
+        message: "This URL points to a private or reserved address.",
+      },
     };
   }
-  return null;
+  return { ok: true, addresses };
+}
+
+// --- DNS-pinned connection ------------------------------------------------
+
+type Connector = ReturnType<typeof buildConnector>;
+
+/**
+ * Wraps an undici connector so the socket always connects to the already
+ * checked IP address while TLS still verifies the original hostname.
+ */
+export function createPinnedConnector(
+  entry: LookupAddress,
+  baseConnector: Connector = buildConnector({}),
+): Connector {
+  return (options, callback) => {
+    const originalHostname = options.hostname;
+    return baseConnector(
+      {
+        ...options,
+        hostname: entry.address,
+        ...(options.protocol === "https:" && !options.servername
+          ? { servername: originalHostname }
+          : {}),
+      },
+      callback,
+    );
+  };
 }
 
 // --- robots.txt -----------------------------------------------------------
@@ -230,21 +277,49 @@ async function safeFetch(
   maxBytes: number,
   accept: string,
 ): Promise<{ ok: true; response: Response } | { ok: false; result: FetchPageResult }> {
-  const blocked = await checkAddress(url, options);
-  if (blocked && !blocked.ok) {
-    return { ok: false, result: blocked };
+  const resolved = await resolveCheckedAddresses(url, options);
+  if (!resolved.ok) {
+    return { ok: false, result: resolved.result };
   }
-  const fetchImpl = options.fetchImpl ?? fetch;
+
+  // Pin the connection to the first address that passed the checks. Every
+  // redirect hop calls safeFetch again and resolves/checks its own host.
+  const pinned = resolved.addresses[0];
   const signal = AbortSignal.timeout(options.timeoutMs ?? FETCH_TIMEOUT_MS);
+  const headers = { "user-agent": USER_AGENT, accept };
+  let dispatcher: Agent | null = null;
+
   try {
-    const response = await fetchImpl(url.toString(), {
-      method: "GET",
-      redirect: "manual",
-      signal,
-      headers: { "user-agent": USER_AGENT, accept },
-    });
+    let response: Response;
+    if (options.fetchImpl) {
+      response = await options.fetchImpl(url.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal,
+        headers,
+      });
+    } else {
+      dispatcher = new Agent({
+        connect: createPinnedConnector(pinned),
+        connections: 1,
+      });
+      const pinnedDispatcher = dispatcher;
+      const raw = await undiciFetch(url.toString(), {
+        method: "GET",
+        redirect: "manual",
+        signal,
+        headers,
+        dispatcher: pinnedDispatcher,
+      });
+      response = raw as unknown as Response;
+    }
+
     if (response.status >= 300 && response.status < 400) {
-      return { ok: true, response };
+      await response.body?.cancel().catch(() => undefined);
+      return {
+        ok: true,
+        response: new Response(null, { status: response.status, headers: response.headers }),
+      };
     }
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
@@ -286,6 +361,10 @@ async function safeFetch(
         ? { ok: false, reason: "timeout", message: "The page took too long to load." }
         : { ok: false, reason: "network-error", message: "Could not load the page." },
     };
+  } finally {
+    if (dispatcher) {
+      await dispatcher.close().catch(() => dispatcher?.destroy().catch(() => undefined));
+    }
   }
 }
 
@@ -387,8 +466,15 @@ export async function fetchPage(
       };
     }
 
-    const text = await response.text();
-    return { ok: true, text, contentType, finalUrl: current.toString() };
+    const rawText = await response.text();
+    const clean = extractText(rawText, contentType);
+    return {
+      ok: true,
+      text: clean.text,
+      contentType,
+      finalUrl: current.toString(),
+      truncated: clean.truncated,
+    };
   }
 
   return { ok: false, reason: "too-many-redirects", message: "The page redirects too many times." };
@@ -407,6 +493,5 @@ export async function fetchPageText(
   if (!result.ok) {
     return null;
   }
-  const clean = extractText(result.text, result.contentType).text;
-  return clean ? clean : null;
+  return result.text ? result.text : null;
 }

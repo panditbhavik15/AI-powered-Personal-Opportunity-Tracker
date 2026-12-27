@@ -11,7 +11,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "OpportunityOS",
   description:
-    "Track internships, jobs, hackathons, and competitions for students and fresh graduates.",
+    "Track internships, jobs, hackathons, competitions, scholarships, research opportunities, fellowships, and career programs for students and fresh graduates.",
   icons: {
     icon: "/icons/icon-192.png",
     apple: "/icons/icon-192.png",
@@ -30,7 +30,9 @@ export const viewport: Viewport = {
 const NAV_LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/opportunities", label: "Opportunities" },
-  { href: "/opportunities/import", label: "Import" },
+  { href: "/applications", label: "Applications" },
+  { href: "/recommendations", label: "Matches" },
+  { href: "/resume", label: "Resume" },
   { href: "/profile", label: "Profile" },
   { href: "/opportunities/new", label: "New" },
 ] as const;

@@ -73,6 +73,45 @@ describe("extractOpportunity", () => {
     expect(logs[0]).toMatchObject({ outcome: "success", model: "test-model", attempt: 1, usage: USAGE });
   });
 
+  it("opts into provider-native JSON Schema output when AI_STRUCTURED_OUTPUT is enabled", async () => {
+    const complete = vi.fn(async (_request: ProviderRequest) =>
+      response(JSON.stringify(validAnswer())),
+    );
+    await extractOpportunity(PAGE_TEXT, {
+      complete,
+      log: () => undefined,
+      env: { NODE_ENV: "test", AI_STRUCTURED_OUTPUT: "true" },
+    });
+    const request = complete.mock.calls[0][0];
+    expect(request.responseFormat).toMatchObject({
+      type: "json_schema",
+      json_schema: {
+        name: "opportunity_extraction",
+        strict: true,
+        schema: {
+          type: "object",
+          additionalProperties: false,
+        },
+      },
+    });
+    const schema = request.responseFormat?.type === "json_schema"
+      ? request.responseFormat.json_schema.schema
+      : null;
+    expect(schema?.required).toEqual(expect.arrayContaining(["title", "deadline", "isRemote"]));
+  });
+
+  it("keeps the provider default JSON mode when native schema output is off", async () => {
+    const complete = vi.fn(async (_request: ProviderRequest) =>
+      response(JSON.stringify(validAnswer())),
+    );
+    await extractOpportunity(PAGE_TEXT, {
+      complete,
+      log: () => undefined,
+      env: { NODE_ENV: "test" },
+    });
+    expect(complete.mock.calls[0][0].responseFormat).toBeUndefined();
+  });
+
   it("asks the provider with temperature 0 and a system and user prompt", async () => {
     const complete = vi.fn(async (_request: ProviderRequest) => response(JSON.stringify(validAnswer())));
     await extractOpportunity(PAGE_TEXT, { complete, log: () => undefined, env: { NODE_ENV: "test" } });
@@ -227,7 +266,7 @@ describe("extractOpportunity", () => {
 
   it("retries once on a schema error and then succeeds", async () => {
     const bad = validAnswer();
-    bad.category = field("SCHOLARSHIP", "Scholarship");
+    bad.category = field("BOOTCAMP", "Bootcamp");
     const complete = vi
       .fn<() => Promise<ProviderResponse>>()
       .mockResolvedValueOnce(response(JSON.stringify(bad)))

@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { sanitizeFileName } from "@/lib/resume/file";
 import {
   extractProfileFormInput,
   profileSchema,
@@ -19,6 +20,17 @@ export interface ProfileFormValues {
   location: string;
   remotePreference: string;
   interests: string;
+  degree: string;
+  college: string;
+  cgpa: string;
+  careerGoals: string;
+  preferredCategories: string[];
+  resumeUrl: string;
+  portfolioUrl: string;
+  education: string;
+  experience: string;
+  projects: string;
+  certifications: string;
 }
 
 export interface ProfileFormState {
@@ -29,17 +41,31 @@ export interface ProfileFormState {
   attempt?: number;
 }
 
+function str(formData: FormData, key: string): string {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : "";
+}
+
 function snapshotProfileValues(formData: FormData): ProfileFormValues {
-  const str = (key: string): string => {
-    const value = formData.get(key);
-    return typeof value === "string" ? value : "";
-  };
   return {
-    skills: str("skills"),
-    graduationYear: str("graduationYear"),
-    location: str("location"),
-    remotePreference: str("remotePreference") || "ANY",
-    interests: str("interests"),
+    skills: str(formData, "skills"),
+    graduationYear: str(formData, "graduationYear"),
+    location: str(formData, "location"),
+    remotePreference: str(formData, "remotePreference") || "ANY",
+    interests: str(formData, "interests"),
+    degree: str(formData, "degree"),
+    college: str(formData, "college"),
+    cgpa: str(formData, "cgpa"),
+    careerGoals: str(formData, "careerGoals"),
+    preferredCategories: formData
+      .getAll("preferredCategories")
+      .filter((value): value is string => typeof value === "string"),
+    resumeUrl: str(formData, "resumeUrl"),
+    portfolioUrl: str(formData, "portfolioUrl"),
+    education: str(formData, "education"),
+    experience: str(formData, "experience"),
+    projects: str(formData, "projects"),
+    certifications: str(formData, "certifications"),
   };
 }
 
@@ -54,9 +80,15 @@ function firstFieldErrors(error: z.ZodError<ProfileInput>): Record<string, strin
   return result;
 }
 
-export async function saveProfileAction(
+function nullableText(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+async function saveProfile(
   prevState: ProfileFormState,
   formData: FormData,
+  options: { resumeFileName?: string | null; successMessage?: string } = {},
 ): Promise<ProfileFormState> {
   const values = snapshotProfileValues(formData);
   const attempt = (prevState.attempt ?? 0) + 1;
@@ -92,23 +124,69 @@ export async function saveProfileAction(
     location: parsed.data.location,
     remotePreference: parsed.data.remotePreference,
     interests: parsed.data.interests,
+    degree: nullableText(parsed.data.degree),
+    college: nullableText(parsed.data.college),
+    cgpa: parsed.data.cgpa ?? null,
+    careerGoals: nullableText(parsed.data.careerGoals),
+    preferredCategories: parsed.data.preferredCategories ?? [],
+    resumeUrl: nullableText(parsed.data.resumeUrl),
+    portfolioUrl: nullableText(parsed.data.portfolioUrl),
+    education: parsed.data.education ?? [],
+    experience: parsed.data.experience ?? [],
+    projects: parsed.data.projects ?? [],
+    certifications: parsed.data.certifications ?? [],
   };
+
+  const resumeFileName = options.resumeFileName
+    ? sanitizeFileName(options.resumeFileName)
+    : null;
+  const resumeMeta = resumeFileName
+    ? { resumeFileName, resumeParsedAt: new Date() }
+    : {};
 
   try {
     await db.userProfile.upsert({
       where: { userId },
-      create: { ...data, userId },
-      update: data,
+      create: { ...data, ...resumeMeta, userId },
+      update: { ...data, ...resumeMeta },
     });
-  } catch {
+  } catch (error) {
+    console.error("saveProfileAction database write failed:", error);
     return { error: "Failed to save profile. Check your database connection.", values, attempt };
   }
 
   revalidatePath("/profile");
   revalidatePath("/opportunities");
+  revalidatePath("/");
+  revalidatePath("/applications");
+  revalidatePath("/recommendations");
   return {
-    success: "Profile saved. Fit scores now use these values.",
+    success:
+      options.successMessage ??
+      "Profile saved. Eligibility checks, skill gaps, and match scores now use these values.",
     values,
     attempt,
   };
+}
+
+export async function saveProfileAction(
+  prevState: ProfileFormState,
+  formData: FormData,
+): Promise<ProfileFormState> {
+  return saveProfile(prevState, formData);
+}
+
+export async function saveResumeProfileAction(
+  prevState: ProfileFormState,
+  formData: FormData,
+): Promise<ProfileFormState> {
+  const rawFileName = formData.get("resumeFileName");
+  const resumeFileName = typeof rawFileName === "string" && rawFileName.trim()
+    ? rawFileName
+    : null;
+  return saveProfile(prevState, formData, {
+    resumeFileName,
+    successMessage:
+      "Profile saved with your resume details. Edit any field here or on the Profile page at any time.",
+  });
 }

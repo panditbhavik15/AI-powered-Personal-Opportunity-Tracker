@@ -171,8 +171,7 @@ export async function startImportAction(
       const { fetchPage } = await import("@/lib/ai/fetch-page");
       const fetched = await fetchPage(draft.sourceUrl);
       if (fetched.ok) {
-        const { extractText } = await import("@/lib/ai/extract-text");
-        pageText = extractText(fetched.text, fetched.contentType).text;
+        pageText = fetched.text;
       } else if (!draft.sourceText) {
         return fallbackState(draft, attempt, fetched.message);
       }

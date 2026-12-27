@@ -2,11 +2,14 @@
 // Licensed under the Apache License, Version 2.0
 
 import Link from "next/link";
+import { DashboardInsights, type DashboardOpportunity } from "@/components/dashboard-insights";
 import { DbSetupBanner } from "@/components/db-setup-banner";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
 import { db } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
+import { profileIntelligenceFromRecord, type IntelligenceProfile } from "@/lib/profile";
+import type { ApplicationTaskRecord } from "@/lib/applications";
 import {
   formatDeadlineInTimezone,
   getDaysRemaining,
@@ -28,6 +31,9 @@ async function fetchDashboardData(now: Date, userId: string) {
       statusGroups: [],
       upcomingDeadlines: [],
       totalCount: 0,
+      allOpportunities: [] as DashboardOpportunity[],
+      profile: null as IntelligenceProfile | null,
+      tasks: [] as ApplicationTaskRecord[],
     };
   }
 
@@ -45,11 +51,53 @@ async function fetchDashboardData(now: Date, userId: string) {
       }),
       db.opportunity.count({ where: { userId } }),
     ]);
+
+    const profileDelegate = (db as unknown as {
+      userProfile?: { findUnique: typeof db.userProfile.findUnique };
+    }).userProfile;
+    const taskDelegate = (db as unknown as {
+      applicationTask?: { findMany: typeof db.applicationTask.findMany };
+    }).applicationTask;
+
+    const [allRecords, profileRecord, taskRecords] = await Promise.all([
+      Promise.resolve(
+        db.opportunity.findMany({
+          where: { userId },
+          orderBy: [{ deadline: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }],
+        }),
+      ).catch((error) => {
+        console.error("DashboardPage opportunity list query failed:", error);
+        return [];
+      }),
+      profileDelegate?.findUnique
+        ? Promise.resolve(profileDelegate.findUnique({ where: { userId } })).catch((error) => {
+            console.error("DashboardPage profile query failed:", error);
+            return null;
+          })
+        : Promise.resolve(null),
+      taskDelegate?.findMany
+        ? Promise.resolve(
+            taskDelegate.findMany({
+              where: { userId },
+              orderBy: [{ completed: "asc" }, { dueDate: "asc" }],
+            }),
+          ).catch((error) => {
+            console.error("DashboardPage task query failed:", error);
+            return [];
+          })
+        : Promise.resolve([]),
+    ]);
+
     return {
       isDbConfigured: true as const,
       statusGroups,
       upcomingDeadlines,
       totalCount,
+      allOpportunities: Array.isArray(allRecords)
+        ? (allRecords as unknown as DashboardOpportunity[])
+        : [],
+      profile: profileIntelligenceFromRecord(profileRecord),
+      tasks: Array.isArray(taskRecords) ? (taskRecords as unknown as ApplicationTaskRecord[]) : [],
     };
   } catch (error) {
     console.error("DashboardPage database query failed:", error);
@@ -63,8 +111,15 @@ export default async function DashboardPage() {
     redirect("/login");
   }
   const now = new Date();
-  const { isDbConfigured, statusGroups, upcomingDeadlines, totalCount } =
-    await fetchDashboardData(now, session.userId);
+  const {
+    isDbConfigured,
+    statusGroups,
+    upcomingDeadlines,
+    totalCount,
+    allOpportunities,
+    profile,
+    tasks,
+  } = await fetchDashboardData(now, session.userId);
 
   const countsByStatus = new Map<OpportunityStatusValue, number>();
   for (const status of STATUS_VALUES) {
@@ -88,8 +143,8 @@ export default async function DashboardPage() {
             Dashboard
           </h1>
           <p className="mt-1 text-sm text-base-600 dark:text-base-300">
-            Track {totalCount} {totalCount === 1 ? "opportunity" : "opportunities"} across
-            internships, jobs, hackathons, and competitions.
+            Track {totalCount} {totalCount === 1 ? "opportunity" : "opportunities"} and
+            your application pipeline in one place.
           </p>
         </div>
 
@@ -105,6 +160,12 @@ export default async function DashboardPage() {
             className="rounded-md border border-base-300 bg-white px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:bg-base-900 dark:text-base-100 dark:hover:bg-base-800"
           >
             Add manually
+          </Link>
+          <Link
+            href="/resume"
+            className="rounded-md border border-base-300 bg-white px-4 py-2 text-sm font-medium text-base-800 hover:bg-base-100 dark:border-base-700 dark:bg-base-900 dark:text-base-100 dark:hover:bg-base-800"
+          >
+            Import resume
           </Link>
         </div>
       </section>
@@ -276,6 +337,15 @@ export default async function DashboardPage() {
             )}
           </section>
         </div>
+      )}
+
+      {totalCount > 0 && (
+        <DashboardInsights
+          opportunities={allOpportunities}
+          profile={profile}
+          tasks={tasks}
+          now={now}
+        />
       )}
     </div>
   );

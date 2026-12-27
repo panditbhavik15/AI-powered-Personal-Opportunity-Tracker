@@ -5,16 +5,31 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Metadata } from "next";
+import { ApplicationPanel } from "@/components/application-panel";
 import { DeleteOpportunityButton } from "@/components/delete-opportunity-button";
+import { EligibilityPanel } from "@/components/eligibility-panel";
+import { FitSummaryPanel } from "@/components/fit-summary-panel";
 import { LocalizedDate } from "@/components/localized-date";
 import { DeadlineBadge, StatusBadge } from "@/components/opportunity-badges";
+import { RecommendationPanel } from "@/components/recommendation-panel";
+import { SkillGapPanel } from "@/components/skill-gap-panel";
 import { StatusSelect } from "@/components/status-select";
 import { db } from "@/lib/db";
 import { readSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { formatDeadlineInTimezone, getDaysRemaining } from "@/lib/deadline";
+import {
+  formatDeadlineInTimezone,
+  getDaysRemaining,
+  utcToZonedDateTimeLocal,
+} from "@/lib/deadline";
 import { CATEGORY_LABELS, isSafeHttpUrl } from "@/lib/validators/opportunity";
 import { computeFitScore, profileFromRecord } from "@/lib/fit-score";
+import { evaluateEligibility } from "@/lib/eligibility";
+import { hasIntelligenceProfileData, profileIntelligenceFromRecord } from "@/lib/profile";
+import { computeFitSummaryCacheKey } from "@/lib/ai/fit-summary";
+import { isAiExtractionEnabled, isAiKeyConfigured } from "@/lib/ai/import-review";
+import { computeRecommendation } from "@/lib/recommendation";
+import { analyzeSkillGap } from "@/lib/skill-gap";
 
 export const dynamic = "force-dynamic";
 
@@ -76,13 +91,74 @@ export default async function OpportunityDetailPage({
     ? getDaysRemaining(opportunity.deadline)
     : null;
 
-  const profile = await db.userProfile.findUnique({
-    where: { userId: session.userId },
-  });
+  const [profile, taskRows] = await Promise.all([
+    db.userProfile.findUnique({ where: { userId: session.userId } }),
+    db.applicationTask.findMany({
+      where: { opportunityId: opportunity.id, userId: session.userId },
+      orderBy: [{ completed: "asc" }, { dueDate: "asc" }],
+    }),
+  ]);
   const fit = computeFitScore(
     profile ? profileFromRecord(profile) : null,
     opportunity,
   );
+  const intelligenceProfile = profileIntelligenceFromRecord(profile);
+  const hasProfileData =
+    intelligenceProfile !== null && hasIntelligenceProfileData(intelligenceProfile);
+  const fitSummaryCacheKey =
+    intelligenceProfile && hasProfileData
+      ? computeFitSummaryCacheKey(intelligenceProfile, opportunity)
+      : null;
+  const cachedFitSummary =
+    opportunity.aiFitSummary &&
+    fitSummaryCacheKey &&
+    opportunity.aiFitSummaryCacheKey === fitSummaryCacheKey
+      ? {
+          summary: opportunity.aiFitSummary,
+          model: opportunity.aiFitSummaryModel,
+          generatedAt: opportunity.aiFitSummaryGeneratedAt
+            ? opportunity.aiFitSummaryGeneratedAt.toISOString()
+            : null,
+        }
+      : null;
+  const aiSummaryAvailable = isAiExtractionEnabled() && isAiKeyConfigured();
+  const eligibility = evaluateEligibility(intelligenceProfile, opportunity.eligibility);
+  const skillGap = analyzeSkillGap(intelligenceProfile, {
+    title: opportunity.title,
+    organization: opportunity.organization,
+    category: opportunity.category,
+    eligibility: opportunity.eligibility,
+    notes: opportunity.notes,
+    sourceText: opportunity.sourceText,
+    requiredDocuments: opportunity.requiredDocuments,
+    requiredSkills: opportunity.requiredSkills,
+    deadline: opportunity.deadline,
+  });
+  const recommendation = computeRecommendation(intelligenceProfile, {
+    id: opportunity.id,
+    title: opportunity.title,
+    organization: opportunity.organization,
+    category: opportunity.category,
+    deadline: opportunity.deadline,
+    location: opportunity.location,
+    isRemote: opportunity.isRemote,
+    eligibility: opportunity.eligibility,
+    notes: opportunity.notes,
+    sourceText: opportunity.sourceText,
+    sourceUrl: opportunity.sourceUrl,
+    requiredDocuments: opportunity.requiredDocuments,
+    requiredSkills: opportunity.requiredSkills,
+    status: opportunity.status,
+    applicationStage: opportunity.applicationStage,
+  });
+  const taskItems = taskRows.map((task) => ({
+    id: task.id,
+    title: task.title,
+    kind: task.kind,
+    completed: task.completed,
+    dueDate: task.dueDate ? task.dueDate.toISOString() : null,
+    opportunityId: task.opportunityId,
+  }));
 
   return (
     <div className="space-y-6">
@@ -257,6 +333,25 @@ export default async function OpportunityDetailPage({
               </p>
             )}
           </section>
+
+          <RecommendationPanel result={recommendation} />
+
+          <EligibilityPanel result={eligibility} />
+
+          <SkillGapPanel gap={skillGap} opportunityId={opportunity.id} />
+
+          <ApplicationPanel
+            opportunityId={opportunity.id}
+            stage={opportunity.applicationStage}
+            applicationNotes={opportunity.applicationNotes ?? ""}
+            interviewDate={utcToZonedDateTimeLocal(
+              opportunity.interviewDate,
+              opportunity.deadlineTimezone,
+            )}
+            outcomeNotes={opportunity.outcomeNotes ?? ""}
+            timezone={opportunity.deadlineTimezone}
+            tasks={taskItems}
+          />
         </div>
 
         <aside className="space-y-4 lg:col-span-1">
@@ -307,6 +402,13 @@ export default async function OpportunityDetailPage({
               </p>
             )}
           </section>
+
+          <FitSummaryPanel
+            opportunityId={opportunity.id}
+            initialSummary={cachedFitSummary}
+            hasProfile={hasProfileData}
+            aiAvailable={aiSummaryAvailable}
+          />
 
           <section
             aria-labelledby="status-actions-heading"

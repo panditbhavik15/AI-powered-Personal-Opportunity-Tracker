@@ -16,5 +16,6 @@ OpportunityOS uses the following open-source packages. Each is used under its ow
 | @tailwindcss/postcss | ^4.3.5 | MIT |
 | typescript | ^7.0.2 | Apache-2.0 |
 | vitest | ^5.1.2 | MIT |
+| unpdf | ^3.1.0 | MIT |
 
 All other dependencies are pulled in transitively. See `package-lock.json` for the full list and their licenses.
