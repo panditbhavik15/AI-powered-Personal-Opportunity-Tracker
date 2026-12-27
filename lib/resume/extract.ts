@@ -19,9 +19,23 @@ export interface PdfTextExtractor {
   (bytes: Uint8Array): Promise<{ totalPages: number; text: string | string[] }>;
 }
 
+// unpdf 3.x bundles PDF.js code that reads `Iterator.prototype`. The global
+// `Iterator` exists in Node 22 and newer, but the project supports Node 20.
+// Provide the minimal shape PDF.js reads so extraction also works on Node 20.
+function ensureIteratorGlobal(): void {
+  const scope = globalThis as typeof globalThis & { Iterator?: unknown };
+  if (typeof scope.Iterator !== "undefined") return;
+  Object.defineProperty(scope, "Iterator", {
+    value: { prototype: Object.getPrototypeOf([][Symbol.iterator]()) },
+    configurable: true,
+    writable: true,
+  });
+}
+
 async function defaultExtractor(
   bytes: Uint8Array,
 ): Promise<{ totalPages: number; text: string | string[] }> {
+  ensureIteratorGlobal();
   const { extractText } = await import("unpdf");
   // Copy the buffer so the PDF worker never receives a detached view.
   const copy = new Uint8Array(bytes.byteLength);
